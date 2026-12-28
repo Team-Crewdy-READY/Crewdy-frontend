@@ -2,10 +2,11 @@ import { matchPath } from 'react-router'
 import { accountHandlers } from './account'
 import type { MockHandler } from './handler'
 import { MockError } from './handler'
+import { planHandlers } from './plan'
 import { studyHandlers } from './study'
 
 /** 새 API의 가짜 응답은 도메인 파일에 만들고 여기에 더한다. */
-const handlers: MockHandler[] = [...accountHandlers, ...studyHandlers]
+const handlers: MockHandler[] = [...accountHandlers, ...planHandlers, ...studyHandlers]
 
 const json = (status: number, body: unknown) => Response.json(body, { status })
 
@@ -13,6 +14,7 @@ const json = (status: number, body: unknown) => Response.json(body, { status })
  * 서버 대신 /api 요청에 답한다. 화면의 코드는 서버가 있을 때와 똑같이 fetch를 부른다.
  * M1에서 서버를 붙이면 mocks/ 폴더와 main.tsx의 호출을 지운다.
  * 주소 끝에 ?mock=loading 이나 ?mock=error 를 붙이면 불러오는 중과 오류 화면을 볼 수 있다.
+ * &api=/api/me/plan 을 더하면 그 API만 그렇게 된다.
  */
 export function installMockServer(delayMs = 200) {
   const realFetch = globalThis.fetch.bind(globalThis)
@@ -20,7 +22,8 @@ export function installMockServer(delayMs = 200) {
     const { pathname, searchParams } = new URL(input instanceof Request ? input.url : input, location.origin)
     if (!pathname.startsWith('/api/')) return realFetch(input, init)
 
-    const mode = new URLSearchParams(location.search).get('mock')
+    const search = new URLSearchParams(location.search)
+    const mode = (search.get('api') ?? pathname) === pathname && search.get('mock')
     if (mode === 'loading') return new Promise<Response>(() => {})
     await new Promise((resolve) => setTimeout(resolve, delayMs))
     if (mode === 'error') return json(500, { code: 'INTERNAL_ERROR', message: '잠시 뒤 다시 시도해 주세요.', fields: [] })

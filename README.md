@@ -23,5 +23,5 @@ pnpm dev
 - 문제를 푸는 화면은 `SolvingFrame`으로 감싼다. 아래쪽 메뉴가 숨고 나가기와 진행이 보인다.
 - 색·글자·여백은 `src/index.css`에 있는 이름만 쓴다 (`bg-primary`, `text-small`, `p-4`). 없는 값은 클래스가 만들어지지 않는다.
 - 새 API는 `features/<도메인>/`의 `types.ts`·`api.ts`·`queries.ts`에 쓰고, 가짜 응답은 `mocks/`에 도메인 파일로 만들어 `mocks/server.ts`에 더한다.
-- 주소 끝에 `?mock=loading`이나 `?mock=error`를 붙이면 불러오는 중과 오류 화면을 볼 수 있다.
+- 주소 끝에 `?mock=loading`이나 `?mock=error`를 붙이면 불러오는 중과 오류 화면을 볼 수 있다. `&api=/api/me/plan`을 더하면 그 API만 그렇게 된다.
 - 답은 메모리에만 남아서 새로고침하면 처음으로 돌아간다.
