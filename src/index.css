@@ -1,0 +1,59 @@
+@import '@fontsource-variable/noto-sans-kr';
+@import 'tailwindcss';
+
+/* 화면설계 5장의 값만 쓴다. 기본 색·여백·글자 크기를 지워서 표에 없는 클래스는 만들어지지 않는다. */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-primary: #155fb6;
+  --color-primary-hover: #174c91;
+  --color-primary-pressed: #14386d;
+  --color-accent: #c9e2ff;
+  --color-selected: #e2eeff;
+  --color-correct: #18734d;
+  --color-correct-bg: #eaf7ef;
+  --color-wrong: #b73d53;
+  --color-wrong-bg: #fff0f3;
+  --color-notice: #8a5a00;
+  --color-notice-bg: #fff7e0;
+  --color-background: #f5f8fa;
+  --color-text: #243a50;
+  --color-muted: #47617a;
+  --color-line: #cfdeef;
+  --color-field-line: #8cabc9;
+  --color-disabled: #dde4ec;
+  --color-disabled-text: #56677a;
+
+  --spacing: initial;
+  --spacing-0: 0px;
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-6: 24px;
+  --spacing-8: 32px;
+  --spacing-touch: 44px;
+
+  --font-sans: 'Noto Sans KR Variable', sans-serif;
+  --text-*: initial;
+  --text-title: 1.5rem;
+  --text-title--line-height: 2rem;
+  --text-title--font-weight: 700;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-body--font-weight: 400;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.25rem;
+  --text-small--font-weight: 500;
+
+  --container-learner: 672px;
+}
+
+@layer base {
+  body {
+    @apply bg-background text-body text-text;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-primary;
+  }
+}
