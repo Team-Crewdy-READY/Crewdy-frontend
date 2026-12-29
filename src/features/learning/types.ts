@@ -48,11 +48,53 @@ export interface StudySet {
   items: StudyItem[]
 }
 
-/** GET /api/me/progress (API명세서 5장). 화면에서 쓰는 칸만 적는다. 나머지는 내 학습 현황에서 더한다 */
+/** accuracy와 change는 null일 때만 이유가 있다 (API명세서 1-4, 5장) */
+export interface TypeProgress {
+  part: number
+  type: string
+  solved: number
+  correct: number
+  accuracy: number | null
+  accuracyReason: 'INSUFFICIENT_SAMPLE' | null
+  /** 지난주가 끝났을 때와의 차이(%p) */
+  change: number | null
+  changeReason: 'NOT_AVAILABLE' | null
+  /** 약한 유형 (10문제부터) */
+  weak: boolean
+  /** 더 확인해 볼 유형 (5~9문제) */
+  checkMore: boolean
+}
+
+export interface TypeGroup {
+  code: string
+  name: string
+  solved: number
+  correct: number
+  accuracy: number | null
+  accuracyReason: 'INSUFFICIENT_SAMPLE' | null
+}
+
+/** GET /api/me/progress (API명세서 5장) */
 export interface Progress {
-  types: { part: number; type: string; solved: number }[]
+  types: TypeProgress[]
   /** 정답률을 보이는 데 필요한 푼 수 */
   minSolved: number
+  initialDiagnosis: { solved: number; required: number }
+  typeGroups: TypeGroup[]
+  levels: { part: number; level: number }[]
+  causes: { cause: Cause; count: number }[]
+  /** 맞힘 + 틀림 + 채점 제외 */
+  solvedThisWeek: number
+  correctThisWeek: number
+  wrongThisWeek: number
+  excludedThisWeek: number
+  reviewedThisWeek: number
+  wordsThisWeek: number
+  studySecondsToday: number
+  studySecondsThisWeek: number
+  studyDates: string[]
+  /** M1까지 항상 NOT_READY다 (기획안 5-12) */
+  estimatedScore: { status: 'NOT_READY'; missing: string[]; lc: null; rc: null; total: null }
 }
 
 /** GET /api/me/plan (API명세서 6장) */
@@ -137,4 +179,18 @@ export interface WordItem {
 export interface WordTest {
   date: string
   items: WordItem[]
+}
+
+/** GET /api/words */
+export interface WordPage {
+  items: WordCard[]
+  page: number
+  hasNext: boolean
+}
+
+/** 어휘에는 "모르겠어요"가 없다 */
+export interface WordAnswerRequest {
+  itemId: number
+  choice: ChoiceKey
+  elapsedMs: number | null
 }

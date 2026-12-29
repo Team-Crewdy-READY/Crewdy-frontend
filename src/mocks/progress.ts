@@ -1,12 +1,96 @@
-import type { Progress } from '@/features/learning/types'
+import type { Cause, Progress, TypeGroup, TypeProgress } from '@/features/learning/types'
+import { me } from './account'
 import type { MockHandler } from './handler'
+import { getHistory } from './history'
 import { questions } from './questions'
-import { todaySet } from './study'
+import { results, todaySet } from './study'
 
-/** 오늘 세트를 만들 때의 값이다. 나머지 칸은 내 학습 현황(#70)에서 더한다. */
-const getProgress = (): Progress => ({
-  types: [...new Set(questions.map((question) => question.type))].map((type) => ({ part: 5, type, solved: todaySet.stats[type]?.[0] ?? 0 })),
-  minSolved: 5,
-})
+const MIN_SOLVED = 5
+const WEAK_MIN_SOLVED = 10
+const REQUIRED_FIRST_ANSWERS = 20
+/** 유형 목록의 순서 (기획안 5-3) */
+const TYPES = [...new Set(questions.map(({ type }) => type))]
+const GROUPS = [
+  { code: 'TG01', name: '품사·문장 구조', types: ['품사', '문장 구조'] },
+  { code: 'TG02', name: '동사·준동사', types: ['시제', '준동사'] },
+  { code: 'TG03', name: '전치사·접속사', types: ['전치사', '접속사'] },
+  { code: 'TG04', name: '어휘·표현', types: ['문맥 어휘', '관용 표현'] },
+]
+const CAUSES: Cause[] = ['TRAP', 'UNKNOWN', 'RUSHED', 'VOCA', 'GRAMMAR', 'CONCEPT']
+
+const accuracyOf = (solved: number, correct: number) => (solved < MIN_SOLVED ? null : Math.round((correct / solved) * 100))
+const isLow = ({ solved, correct }: { solved: number; correct: number }) => correct * 100 < 70 * solved
+const sum = (numbers: number[]) => numbers.reduce((total, number) => total + number, 0)
+
+function getTypes(): TypeProgress[] {
+  const today = [...results.values()]
+  const { lastWeekStats } = getHistory()
+  const counts = TYPES.map((type) => {
+    // shortcut: 최근 20개로 자르지 않는다. 20개를 넘는 유형은 L2의 시제뿐이고 오늘 세트에 없다. 자유 학습을 더할 때 자른다
+    const [solved, correct] = todaySet.stats[type] ?? [0, 0]
+    const answers = today.filter((result) => result.type === type)
+    return { type, solved: solved + answers.length, correct: correct + answers.filter((result) => result.correct).length }
+  })
+  // 정렬은 같은 값의 순서를 지키므로 마지막 동점은 유형 목록의 순서다
+  const weakTypes = counts
+    .filter((count) => count.solved >= WEAK_MIN_SOLVED && isLow(count))
+    .sort((a, b) => a.correct / a.solved - b.correct / b.solved || b.solved - a.solved)
+    .slice(0, 2)
+    .map(({ type }) => type)
+
+  return counts.map(({ type, solved, correct }) => {
+    const accuracy = accuracyOf(solved, correct)
+    const before = accuracyOf(...(lastWeekStats[type] ?? [0, 0]))
+    const change = accuracy === null || before === null ? null : accuracy - before
+    return {
+      part: 5,
+      type,
+      solved,
+      correct,
+      accuracy,
+      accuracyReason: accuracy === null ? 'INSUFFICIENT_SAMPLE' : null,
+      change,
+      changeReason: change === null ? 'NOT_AVAILABLE' : null,
+      weak: weakTypes.includes(type),
+      checkMore: solved >= MIN_SOLVED && solved < WEAK_MIN_SOLVED && isLow({ solved, correct }),
+    }
+  })
+}
+
+function getProgress(): Progress {
+  const { firstAnswers, level, causes, week, studyDates } = getHistory()
+  const today = [...results.values()]
+  const correctToday = today.filter(({ correct }) => correct).length
+  const secondsToday = Math.round(sum(today.map(({ elapsedMs }) => elapsedMs ?? 0)) / 1000)
+  const types = getTypes()
+  return {
+    types,
+    minSolved: MIN_SOLVED,
+    initialDiagnosis: { solved: firstAnswers + today.length, required: REQUIRED_FIRST_ANSWERS },
+    typeGroups: GROUPS.map(({ code, name, types: members }): TypeGroup => {
+      const inGroup = types.filter(({ type }) => members.includes(type))
+      const solved = sum(inGroup.map((type) => type.solved))
+      const correct = sum(inGroup.map((type) => type.correct))
+      const accuracy = accuracyOf(solved, correct)
+      return { code, name, solved, correct, accuracy, accuracyReason: accuracy === null ? 'INSUFFICIENT_SAMPLE' : null }
+    }),
+    // shortcut: 오늘의 답으로 수준을 다시 정하지 않는다. M0 화면에 수준이 없다. 보이게 되면 기획안 5-9대로 센다
+    levels: [{ part: 5, level }],
+    causes: CAUSES.map((cause) => ({ cause, count: (causes[cause] ?? 0) + today.filter((result) => result.cause === cause).length }))
+      .filter(({ count }) => count > 0)
+      .sort((a, b) => b.count - a.count),
+    solvedThisWeek: week.solved + today.length,
+    correctThisWeek: week.correct + correctToday,
+    wrongThisWeek: week.wrong + today.length - correctToday,
+    excludedThisWeek: week.excluded,
+    // shortcut: 오늘 푼 복습과 어휘는 더하지 않는다. 답을 내는 가짜 API가 생기면 잇는다 (#68, #71)
+    reviewedThisWeek: week.reviewed,
+    wordsThisWeek: week.words,
+    studySecondsToday: secondsToday,
+    studySecondsThisWeek: week.seconds + secondsToday,
+    studyDates: today.length ? [...studyDates, me.today] : studyDates,
+    estimatedScore: { status: 'NOT_READY', missing: ['LC', 'PART6', 'PART7'], lc: null, rc: null, total: null },
+  }
+}
 
 export const progressHandlers: MockHandler[] = [{ method: 'GET', path: '/api/me/progress', handle: getProgress }]
