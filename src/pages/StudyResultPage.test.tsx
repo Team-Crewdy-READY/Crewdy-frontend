@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { routes } from '@/app/routes'
 import { topCauseText } from '@/features/learning/causes'
 import type { StudySet } from '@/features/learning/types'
@@ -16,6 +16,7 @@ beforeEach(() => {
   change = () => {}
 })
 afterEach(() => {
+  vi.useRealTimers()
   cleanup()
   globalThis.fetch = realFetch
   history.replaceState(null, '', '/')
@@ -52,6 +53,7 @@ test('[인수 조건 20, 21] 맞힘, 틀림, 시간, 첫 결과가 보이고 [�
   expect(await card('첫 결과 · 아직 확인 중')).toBe(
     '첫 결과 · 아직 확인 중품사·문장 구조60%5문제 중 3개동사·준동사60%5문제 중 3개전치사·접속사60%5문제 중 3개어휘·표현80%5문제 중 4개',
   )
+  expect(await card('취약점 분석')).toContain('아직 약한 유형을 찾는 중이에요')
   expect(await card('틀린 원인')).toBe('틀린 원인함정 보기가 3개로 가장 많아요')
   expect(document.body.textContent).not.toMatch(/채점 제외|약한 유형 \(|해설/)
   fireEvent.click(screen.getByRole('button', { name: '다시 보기' }))
@@ -99,4 +101,45 @@ test('[인수 조건 27] 첫 결과를 못 불러오면 그 칸에만 [다시 �
   failing = null
   fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
   expect(await screen.findByText('첫 결과 · 아직 확인 중')).toBeTruthy()
+})
+
+test('[화면설계 3-4] 분석을 2초마다 다시 묻고, 오면 오늘 틀린 문제의 해설을 연다', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  open('l2done')
+  expect(await screen.findByText('분석하고 있어요')).toBeTruthy()
+  await act(() => vi.advanceTimersByTimeAsync(4_500))
+  const text = await card('1월 13일 학습 분석')
+  expect(text).toMatch(/AI 분석예시.*할 일:.*AI가 쓴 글이라 틀릴 수 있어요/)
+  fireEvent.click(screen.getByRole('button', { name: '틀린 문제 해설' }))
+  expect(screen.getAllByText(/^고른 답/)).toHaveLength(2)
+})
+
+test('[화면설계 3-4] 20초가 지나면 그만 묻고 나중에 볼 수 있다고 알린다', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  open('pending')
+  expect(await screen.findByText('분석하고 있어요')).toBeTruthy()
+  await act(() => vi.advanceTimersByTimeAsync(20_500))
+  expect(screen.getByText('나중에 내 학습 현황에서 볼 수 있어요')).toBeTruthy()
+  const fetching = vi.spyOn(globalThis, 'fetch')
+  await act(() => vi.advanceTimersByTimeAsync(10_000))
+  expect(fetching).not.toHaveBeenCalled()
+  expect(screen.getByText('20문제 중 18개 맞혔어요')).toBeTruthy()
+})
+
+test('[인수 조건 26] 정해진 문장이면 "기본 분석"이고 "AI 분석"이라고 쓰지 않는다', async () => {
+  open('fallback')
+  const text = await card('1월 13일 학습 분석')
+  expect(text).toMatch(/기본 분석예시.*AI 대신 정해진 문장으로 보여 드려요/)
+  expect(text).not.toContain('AI 분석')
+})
+
+test('[인수 조건 27] 분석을 못 불러오면 그 칸에만 [다시 시도]가 보인다', async () => {
+  failing = '/api/me/analysis'
+  open('done')
+  expect((await screen.findByRole('alert')).textContent).toContain('불러오지 못했어요')
+  expect(await card('취약점 분석')).toContain('다시 시도')
+  expect(screen.getByText('맞힘 13 · 틀림 7 · 문제 푼 시간 8분')).toBeTruthy()
+  failing = null
+  fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+  expect(await screen.findByText('아직 약한 유형을 찾는 중이에요')).toBeTruthy()
 })

@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
+import { useMe } from '@/features/account/queries'
+import { AnalysisCard } from '@/features/ai/AnalysisCard'
 import { topCauseText } from '@/features/learning/causes'
 import { FirstResult } from '@/features/learning/FirstResult'
 import { HomeLinks } from '@/features/learning/HomeLinks'
@@ -24,6 +26,7 @@ export function StudyResultPage() {
 function Result({ set }: { set: StudySet }) {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const today = useMe().data?.today
   const progress = useProgress()
   const graded = set.items.filter(({ excluded }) => !excluded)
   const wrong = graded.filter(({ result }) => !result?.correct)
@@ -48,6 +51,11 @@ function Result({ set }: { set: StudySet }) {
       ) : (
         <Card title="첫 결과">{progress.isError ? <ErrorState onRetry={() => progress.refetch()} /> : <LoadingState />}</Card>
       )}
+      <AnalysisCard
+        expectedDate={today}
+        giveUpMessage="나중에 내 학습 현황에서 볼 수 있어요"
+        renderWrongAnswers={(answerIds) => <WrongAnswers answerIds={answerIds} />}
+      />
       {cause && (
         <Card title="틀린 원인">
           <p className="text-small text-muted">{cause}</p>
