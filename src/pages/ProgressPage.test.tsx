@@ -118,3 +118,10 @@ test.each(['/api/me/progress', '/api/me/plan'])('[화면설계 3-7] %s 를 다�
   expect(screen.getByText('이번 주 목표 24% 달성')).toBeTruthy()
   expect(screen.queryByRole('alert')).toBeNull()
 })
+
+test('[D04] 오늘 세트를 다 풀지 않았으면 가장 최근 분석을 그 날짜와 함께 보이고 해설 버튼은 없다', async () => {
+  open('l2')
+  const text = await card('1월 12일 학습 분석')
+  expect(text).toMatch(/AI 분석예시.*AI가 쓴 글이라 틀릴 수 있어요/)
+  expect(screen.queryByRole('button', { name: '틀린 문제 해설' })).toBeNull()
+})

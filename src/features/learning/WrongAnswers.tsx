@@ -3,13 +3,14 @@ import { LoadingState } from '@/shared/ui/LoadingState'
 import { useTodayStudy } from './queries'
 import type { AnswerResult, StudyItem } from './types'
 
-/** 오늘 틀린 문제와 해설. 보기만 하고 기록은 남지 않는다. */
-export function WrongAnswers() {
+/** 오늘 틀린 문제와 해설. 보기만 하고 기록은 남지 않는다. answerIds가 있으면 그 답만 보인다. */
+// shortcut: 오늘 세트에서만 찾는다. 지난 세트의 답은 GET /api/answers/{answerId}가 생기는 M1에 잇는다
+export function WrongAnswers({ answerIds }: { answerIds?: number[] }) {
   const { data, isPending, refetch } = useTodayStudy()
   if (isPending) return <LoadingState />
   if (!data) return <ErrorState onRetry={() => refetch()} />
   const wrong = data.items.flatMap((item) =>
-    item.result && !item.result.correct && !item.excluded ? [{ item, result: item.result }] : [],
+    item.result && !item.result.correct && !item.excluded && (!answerIds || answerIds.some((id) => id === item.result?.answerId)) ? [{ item, result: item.result }] : [],
   )
   return (
     <ul className="flex flex-col gap-3">

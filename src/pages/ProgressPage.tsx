@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router'
 import { examLabel } from '@/features/account/examLabel'
 import { useMe } from '@/features/account/queries'
+import { AnalysisCard } from '@/features/ai/AnalysisCard'
 import { causeLabels, MIN_CAUSES } from '@/features/learning/causes'
 import { FirstResult } from '@/features/learning/FirstResult'
 import { useProgress } from '@/features/learning/queries'
@@ -8,6 +9,7 @@ import { StudyTimeCard } from '@/features/learning/StudyTimeCard'
 import { TypeAccuracy } from '@/features/learning/TypeAccuracy'
 import type { Progress } from '@/features/learning/types'
 import { WeekCard } from '@/features/learning/WeekCard'
+import { WrongAnswers } from '@/features/learning/WrongAnswers'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 import { EmptyState } from '@/shared/ui/EmptyState'
@@ -54,6 +56,7 @@ export function ProgressPage() {
           <CauseCounts causes={progress.causes} />
         </>
       )}
+      <AnalysisCard giveUpMessage="잠시 뒤 다시 볼 수 있어요" renderWrongAnswers={(answerIds) => <WrongAnswers answerIds={answerIds} />} />
       <Card title="예상 점수">
         {fallback}
         {progress && (
