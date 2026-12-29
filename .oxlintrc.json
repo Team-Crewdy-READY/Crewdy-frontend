@@ -30,7 +30,6 @@
         ] }]
       }
     },
-    { "files": ["src/main.tsx", "src/mocks/**", "src/**/*.test.ts", "src/**/*.test.tsx"], "rules": { "no-restricted-imports": "off" } },
     {
       "files": ["src/shared/**"],
       "rules": {
@@ -51,6 +50,7 @@
           { "group": ["./api"], "message": "컴포넌트는 api.ts를 바로 부르지 않고 queries.ts의 훅을 쓴다 (코드컨벤션_FE 3장)." }
         ] }]
       }
-    }
+    },
+    { "files": ["src/main.tsx", "src/mocks/**", "src/**/*.test.ts", "src/**/*.test.tsx"], "rules": { "no-restricted-imports": "off" } }
   ]
 }
