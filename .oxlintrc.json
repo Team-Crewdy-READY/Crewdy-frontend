@@ -11,17 +11,45 @@
     "no-restricted-imports": ["error", { "patterns": [{ "group": ["@/mocks", "@/mocks/**", "**/mocks/**"], "message": "가짜 데이터는 main.tsx와 테스트만 부른다 (개발규칙 1장)." }] }]
   },
   "overrides": [
+    {
+      "files": ["src/app/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "group": ["@/mocks/**", "**/mocks/**"], "message": "가짜 데이터는 main.tsx와 테스트만 부른다 (개발규칙 1장)." },
+          { "group": ["**/features/*/api"], "message": "api.ts는 도메인 폴더 안에서만 쓴다. queries.ts의 훅을 부른다 (코드컨벤션_FE 1장)." }
+        ] }]
+      }
+    },
+    {
+      "files": ["src/pages/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "group": ["@/mocks/**", "**/mocks/**"], "message": "가짜 데이터는 main.tsx와 테스트만 부른다 (개발규칙 1장)." },
+          { "group": ["**/features/*/api"], "message": "api.ts는 도메인 폴더 안에서만 쓴다. queries.ts의 훅을 부른다 (코드컨벤션_FE 1장)." },
+          { "group": ["@/app/**", "@/pages/**", "../**", "./*Page", "./**/*Page"], "message": "pages는 app과 다른 화면을 부르지 않는다. 함께 쓰는 것은 features나 shared로 내린다 (코드컨벤션_FE 1장)." }
+        ] }]
+      }
+    },
     { "files": ["src/main.tsx", "src/mocks/**", "src/**/*.test.ts", "src/**/*.test.tsx"], "rules": { "no-restricted-imports": "off" } },
     {
       "files": ["src/shared/**"],
       "rules": {
-        "no-restricted-imports": ["error", { "patterns": [{ "group": ["@/features/**", "@/pages/**", "@/app/**", "@/mocks/**", "**/features/**"], "message": "shared는 다른 폴더를 모른다 (코드컨벤션_FE 1장)." }] }]
+        "no-restricted-imports": ["error", { "patterns": [{ "group": ["@/features/**", "@/pages/**", "@/app/**", "@/mocks/**", "**/features/**", "**/pages/**", "**/app/**", "**/mocks/**"], "message": "shared는 다른 폴더를 모른다 (코드컨벤션_FE 1장)." }] }]
       }
     },
     {
       "files": ["src/features/**"],
       "rules": {
         "no-restricted-imports": ["error", { "patterns": [{ "group": ["@/features/**", "@/pages/**", "@/app/**", "@/mocks/**", "../**"], "message": "features끼리 import하지 않는다. 같은 폴더는 ./ 로 부른다 (코드컨벤션_FE 1장)." }] }]
+      }
+    },
+    {
+      "files": ["src/features/**/*.tsx"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "group": ["@/features/**", "@/pages/**", "@/app/**", "@/mocks/**", "../**"], "message": "features끼리 import하지 않는다. 같은 폴더는 ./ 로 부른다 (코드컨벤션_FE 1장)." },
+          { "group": ["./api"], "message": "컴포넌트는 api.ts를 바로 부르지 않고 queries.ts의 훅을 쓴다 (코드컨벤션_FE 3장)." }
+        ] }]
       }
     }
   ]

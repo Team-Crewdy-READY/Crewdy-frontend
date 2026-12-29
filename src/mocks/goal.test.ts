@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest'
 import { getMe, saveGoal } from '@/features/account/api'
-import { getPlan } from '@/features/ai/api'
+import { getPlan } from '@/features/learning/api'
 import { me } from './account'
 import { installMockServer } from './server'
 

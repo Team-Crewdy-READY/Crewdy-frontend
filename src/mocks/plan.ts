@@ -1,4 +1,4 @@
-import type { Plan } from '@/features/ai/types'
+import type { Plan } from '@/features/learning/types'
 import { me } from './account'
 import type { MockHandler } from './handler'
 
