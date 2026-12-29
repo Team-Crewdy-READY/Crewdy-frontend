@@ -4,6 +4,7 @@ import { Icon } from '@/shared/ui/Icon'
 import { ChoiceList } from './ChoiceList'
 import { Explanation } from './Explanation'
 import { ReportProblem } from './ReportProblem'
+import { toMonthDay, useElapsedMs } from './solving'
 import type { AnswerResult, Cause, Choice, StudyItem } from './types'
 
 interface QuestionPlayerProps {
@@ -25,33 +26,15 @@ const causeNames: Record<Cause, string> = {
   UNKNOWN: '알 수 없음',
 }
 
-/** 서버가 준 날짜(YYYY-MM-DD)를 그대로 읽는다. 기기의 시간대로 바꾸지 않는다. */
-const toMonthDay = (date: string) => `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일`
-
 /** 한 문제를 푼다. 문제가 바뀌면 부르는 쪽이 key를 바꿔 새로 연다. */
 export function QuestionPlayer({ question, number, review = false, onSubmit, onNext }: QuestionPlayerProps) {
   const [choice, setChoice] = useState<Choice | null>(null)
   const [status, setStatus] = useState<'idle' | 'sending' | 'failed'>('idle')
   const [result, setResult] = useState<AnswerResult | null>(null)
-  // 푼 시간. shownAt은 화면이 보이기 시작한 때이고, 숨은 동안에는 null이다
-  const watch = useRef<{ total: number; shownAt: number | null }>({ total: 0, shownAt: null })
+  const getElapsedMs = useElapsedMs()
   const sentenceRef = useRef<HTMLHeadingElement>(null)
   const resultRef = useRef<HTMLHeadingElement>(null)
 
-  // 화면을 벗어나면 시간을 멈춘다 (D03)
-  useEffect(() => {
-    const time = watch.current
-    function track() {
-      if (!document.hidden) time.shownAt ??= performance.now()
-      else if (time.shownAt !== null) {
-        time.total += performance.now() - time.shownAt
-        time.shownAt = null
-      }
-    }
-    track()
-    document.addEventListener('visibilitychange', track)
-    return () => document.removeEventListener('visibilitychange', track)
-  }, [])
   // 화면 읽기 프로그램이 바뀐 것을 알 수 있게 초점을 옮긴다 (화면설계 3-3)
   useEffect(() => {
     sentenceRef.current?.focus()
@@ -63,10 +46,8 @@ export function QuestionPlayer({ question, number, review = false, onSubmit, onN
   async function submit() {
     if (!choice) return
     setStatus('sending')
-    const { total, shownAt } = watch.current
-    const elapsedMs = total + (shownAt === null ? 0 : performance.now() - shownAt)
     try {
-      setResult(await onSubmit(choice, Math.round(elapsedMs)))
+      setResult(await onSubmit(choice, getElapsedMs()))
     } catch {
       setStatus('failed')
     }

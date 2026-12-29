@@ -8,14 +8,16 @@ interface ChoiceListProps {
   onSelect: (choice: Choice) => void
   disabled: boolean
   /** 채점한 뒤에만 있다 */
-  result: AnswerResult | null
+  result: Pick<AnswerResult, 'choice' | 'answer'> | null
+  /** 어휘에는 "모르겠어요"가 없다 */
+  dontKnow?: boolean
 }
 
 const row = 'flex min-h-touch items-center gap-3 rounded-lg border px-3 py-2'
 const pickable =
   'cursor-pointer has-disabled:cursor-not-allowed has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary'
 
-export function ChoiceList({ choices, selected, onSelect, disabled, result }: ChoiceListProps) {
+export function ChoiceList({ choices, selected, onSelect, disabled, result, dontKnow = true }: ChoiceListProps) {
   const name = useId()
   const entries = (['A', 'B', 'C', 'D'] as const).flatMap((key) => (choices[key] === undefined ? [] : [[key, choices[key]] as const]))
 
@@ -65,11 +67,13 @@ export function ChoiceList({ choices, selected, onSelect, disabled, result }: Ch
           {selected === key && picked}
         </label>
       ))}
-      <label className={`${row} ${pickable} justify-center border-primary text-small font-bold text-primary ${selected === 'DONT_KNOW' ? 'bg-selected' : 'hover:bg-selected'}`}>
-        {radio('DONT_KNOW')}
-        <Icon name="help" /> 모르겠어요
-        {selected === 'DONT_KNOW' && picked}
-      </label>
+      {dontKnow && (
+        <label className={`${row} ${pickable} justify-center border-primary text-small font-bold text-primary ${selected === 'DONT_KNOW' ? 'bg-selected' : 'hover:bg-selected'}`}>
+          {radio('DONT_KNOW')}
+          <Icon name="help" /> 모르겠어요
+          {selected === 'DONT_KNOW' && picked}
+        </label>
+      )}
     </fieldset>
   )
 }
