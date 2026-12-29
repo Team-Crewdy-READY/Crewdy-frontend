@@ -1,6 +1,7 @@
 import { ErrorState } from '@/shared/ui/ErrorState'
 import { LoadingState } from '@/shared/ui/LoadingState'
 import { usePlan } from './queries'
+import { RateBar } from './RateBar'
 
 /** 홈의 이번 주 목표. studyDates는 학습 현황이 준 학습한 날이고, 아직 없으면 그 말만 뺀다. */
 export function PlanCard({ studyDates }: { studyDates?: string[] }) {
@@ -12,19 +13,14 @@ export function PlanCard({ studyDates }: { studyDates?: string[] }) {
         이번 주 목표 {rate !== null && <span className="text-primary-hover">{rate}% 달성</span>}
       </h2>
       {isPending && <LoadingState />}
-      {isError && <ErrorState message="이번 주 목표를 불러오지 못했어요" onRetry={() => refetch()} />}
+      {!plan && isError && <ErrorState message="이번 주 목표를 불러오지 못했어요" onRetry={() => refetch()} />}
       {plan && (
         <>
           {rate === null ? (
             <p>아직 비교할 기록이 없어요</p>
           ) : (
             <div className="flex items-center gap-3">
-              <progress
-                aria-label="이번 주 목표"
-                value={plan.countedThisWeek}
-                max={plan.targetThisWeek}
-                className="block h-2 w-full appearance-none overflow-hidden rounded-full bg-selected [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-selected [&::-webkit-progress-value]:bg-primary"
-              />
+              <RateBar label="이번 주 목표" value={plan.countedThisWeek} max={plan.targetThisWeek} />
               <span className="shrink-0 text-small font-bold text-primary-hover tabular-nums">
                 {plan.countedThisWeek}/{plan.targetThisWeek}문제
               </span>

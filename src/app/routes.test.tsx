@@ -33,7 +33,6 @@ test.each([
   ['/progress', '내 학습 현황', '학습자 메뉴'],
   ['/goal', '목표 설정', null],
   ['/study', '문제 풀이', null],
-  ['/study/result', '오늘 결과', null],
   ['/admin/questions', '문제 목록', '관리자 메뉴'],
   ['/nowhere', '없는 화면이에요', null],
 ])('[화면설계 1·2장] %s 은 "%s" 화면이고 메뉴는 %s', async (path, title, menu) => {

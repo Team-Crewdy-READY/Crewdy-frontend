@@ -21,7 +21,7 @@ export function WeekCard({ progress }: { progress: Progress }) {
       </div>
       <div className="flex flex-col gap-2 border-t border-line pt-3">
         {isPending && <LoadingState />}
-        {isError && <ErrorState message="이번 주 목표를 불러오지 못했어요" onRetry={() => refetch()} />}
+        {!plan && isError && <ErrorState message="이번 주 목표를 불러오지 못했어요" onRetry={() => refetch()} />}
         {plan && (
           <>
             <p className="flex items-baseline justify-between gap-2 font-bold">

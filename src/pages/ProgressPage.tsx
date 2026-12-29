@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router'
 import { examLabel } from '@/features/account/examLabel'
 import { useMe } from '@/features/account/queries'
 import { causeLabels, MIN_CAUSES } from '@/features/learning/causes'
+import { FirstResult } from '@/features/learning/FirstResult'
 import { useProgress } from '@/features/learning/queries'
 import { StudyTimeCard } from '@/features/learning/StudyTimeCard'
 import { TypeAccuracy } from '@/features/learning/TypeAccuracy'
@@ -24,7 +25,8 @@ export function ProgressPage() {
   const { data: progress, isPending, isError, refetch } = useProgress()
   if (!me) return null
   const exam = examLabel(me.goal, me.today)
-  const fallback = isError ? <ErrorState onRetry={() => refetch()} /> : isPending && <LoadingState />
+  // 다시 불러오기만 실패했으면 전에 받은 값을 그대로 보인다
+  const fallback = !progress && isError ? <ErrorState onRetry={() => refetch()} /> : isPending && <LoadingState />
   const solvedNothing = progress?.initialDiagnosis.solved === 0
   return (
     <div className="flex flex-col gap-3 break-keep">
@@ -47,6 +49,7 @@ export function ProgressPage() {
         <>
           <WeekCard progress={progress} />
           <StudyTimeCard progress={progress} today={me.today} />
+          {!solvedNothing && <FirstResult progress={progress} />}
           <TypeAccuracy progress={progress} />
           <CauseCounts causes={progress.causes} />
         </>

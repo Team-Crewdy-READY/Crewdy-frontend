@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { routes } from '@/app/routes'
@@ -7,8 +7,10 @@ import { installMockServer } from '@/mocks/server'
 
 const realFetch = globalThis.fetch
 let failing: string | null
+let failed: string[]
 beforeEach(() => {
   failing = null
+  failed = []
 })
 afterEach(() => {
   cleanup()
@@ -21,7 +23,10 @@ function open(state: string) {
   installMockServer(0)
   const mockFetch = globalThis.fetch
   globalThis.fetch = async (input, init) => {
-    if (input === failing) throw new TypeError('offline')
+    if (input === failing) {
+      failed.push(input)
+      throw new TypeError('offline')
+    }
     return mockFetch(input, init)
   }
   const router = createMemoryRouter(routes, { initialEntries: ['/progress'] })
@@ -98,5 +103,18 @@ test('[화면설계 3-7] 학습 현황이 안 오면 칸마다 알리고, 하나
   failing = null
   fireEvent.click(screen.getAllByRole('button', { name: '다시 시도' })[0]!)
   expect(await screen.findByText('맞힘 33 · 틀림 10 · 채점 제외 1')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test.each(['/api/me/progress', '/api/me/plan'])('[화면설계 3-7] %s 를 다시 불러오다 실패하면 전에 받은 값만 보인다', async (api) => {
+  const router = open('l2')
+  await screen.findByText('이번 주 목표 24% 달성')
+  await act(() => router.navigate('/reviews'))
+  failing = api
+  await act(() => router.navigate('/progress'))
+  await waitFor(() => expect(failed).toContain(api))
+  await act(() => new Promise((done) => setTimeout(done, 50)))
+  expect(screen.getAllByRole('region', { name: '이번 주' })).toHaveLength(1)
+  expect(screen.getByText('이번 주 목표 24% 달성')).toBeTruthy()
   expect(screen.queryByRole('alert')).toBeNull()
 })
