@@ -1,5 +1,5 @@
 /* oxlint-disable jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role -- 휴대폰에서 표를 카드로 바꾸면 display가 달라져 표의 역할이 사라지는 브라우저가 있다 */
-import { Fragment, useRef, useState, useSyncExternalStore } from 'react'
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { EmptyState } from '@/shared/ui/EmptyState'
 import { ErrorState } from '@/shared/ui/ErrorState'
@@ -46,9 +46,15 @@ export function QuestionTable({ filter, onChange }: QuestionTableProps) {
   const [notice, setNotice] = useState('')
   const opener = useRef<HTMLButtonElement>(null)
   const firstFilter = useRef<HTMLSelectElement>(null)
+  const noticeRef = useRef<HTMLOutputElement>(null)
   const wide = useSyncExternalStore(subscribeWide, isWide)
   const page = filter.page ?? 0
   const rows = questions.data?.items ?? []
+
+  // 숨긴 줄이 거른 목록에서 빠지면 초점이 있던 버튼도 사라진다. 알림으로 옮긴다
+  useEffect(() => {
+    if (notice && document.activeElement === document.body) noticeRef.current?.focus({ preventScroll: true })
+  }, [notice, questions.data])
 
   function closePanel() {
     setSelected(null)
@@ -60,7 +66,13 @@ export function QuestionTable({ filter, onChange }: QuestionTableProps) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <output className={notice ? 'rounded-lg bg-selected p-3 text-small font-bold text-primary' : 'sr-only'}>{notice}</output>
+      <output
+        ref={noticeRef}
+        tabIndex={-1}
+        className={notice ? 'sticky top-0 z-10 rounded-lg bg-selected p-3 text-small font-bold text-primary' : 'sr-only'}
+      >
+        {notice}
+      </output>
       <div className={selected && wide ? 'grid min-w-0 items-start gap-4 grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : ''}>
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap gap-4 rounded-xl border border-line bg-white p-4">

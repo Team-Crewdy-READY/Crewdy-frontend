@@ -196,7 +196,7 @@ test('[화면설계 3-8] 좁은 화면에서는 누른 줄 바로 아래에 펴�
   expect(screen.queryByRole('region')).toBeNull()
 })
 
-test('[화면설계 3-8] 좁은 화면에서 숨긴 문제가 거른 목록에서 빠져도 숨겼다고 알린다', async () => {
+test('[화면설계 3-8] 좁은 화면에서 숨긴 문제가 거른 목록에서 빠져도 숨겼다고 알리고 초점을 알림으로 옮긴다', async () => {
   wide = false
   open()
   await screen.findByRole('button', { name: 'FAKE-0001' })
@@ -207,5 +207,6 @@ test('[화면설계 3-8] 좁은 화면에서 숨긴 문제가 거른 목록에�
   writeReason('겹치는 문제')
   fireEvent.click(confirmButton('숨기기'))
   expect(await screen.findByText('숨겼어요')).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'FAKE-0001' })).toBeNull()
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'FAKE-0001' })).toBeNull())
+  await waitFor(() => expect(document.activeElement?.textContent).toBe('숨겼어요'))
 })
