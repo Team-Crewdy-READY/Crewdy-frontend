@@ -1,6 +1,7 @@
 import type { Me } from '@/features/account/types'
 import type { Choice } from '@/features/learning/types'
 import { me } from './account'
+import { resetContent, stock, stopPermission } from './content'
 import { L1_QUESTION_IDS, results, solve, todaySet } from './study'
 
 /** 가상데이터 4장의 L2가 오늘 세트를 열었을 때, 푸는 순서 */
@@ -39,11 +40,17 @@ const scenarios: Record<string, () => void> = {
   noweak: () => setL2({ stats: { ...L2_STATS, 전치사: [12, 10], 접속사: [9, 8] } }),
   short: () => setL2({ questionIds: L2_QUESTION_IDS.slice(0, 15) }),
   empty: () => setL2({ questionIds: [] }),
+  // 콘텐츠 관리 (화면설계 3-8)
+  rights: () => stopPermission(24),
+  fewlearners: () => {
+    stock.activeLearnerCount = 4
+  },
 }
 
 /** 가짜 서버를 켤 때마다 처음부터 시작한다. 모르는 이름이면 목표를 정하기 전의 L1이다. */
 export function startScenario(name: string | null) {
   results.clear()
+  resetContent()
   setL1(null)
   scenarios[name ?? '']?.()
 }
