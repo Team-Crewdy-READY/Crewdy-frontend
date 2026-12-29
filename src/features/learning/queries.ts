@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/shared/api/client'
-import { getPlan, getProgress, getTodayReviews, openTodayStudy, openTodayWords, submitAnswer } from './api'
+import { getPlan, getProgress, getTodayReviews, getWords, openTodayStudy, openTodayWords, submitAnswer, submitWord } from './api'
 
 export const todayStudyKey = ['study', 'today'] as const
 
@@ -32,6 +32,27 @@ export function useSubmitAnswer() {
     Promise.all([todayStudyKey, progressKey, planKey].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
   return useMutation({
     mutationFn: submitAnswer,
+    onSuccess: refresh,
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) return refresh()
+    },
+  })
+}
+
+/** 단어 카드. 다음 쪽은 fetchNextPage로 부른다 */
+export const useWords = () =>
+  useInfiniteQuery({
+    queryKey: ['words', 'cards'],
+    queryFn: ({ pageParam }) => getWords(pageParam),
+    initialPageParam: 0,
+    getNextPageParam: ({ page, hasNext }) => (hasNext ? page + 1 : undefined),
+  })
+
+export function useSubmitWord() {
+  const queryClient = useQueryClient()
+  const refresh = () => Promise.all([todayWordsKey, progressKey].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+  return useMutation({
+    mutationFn: submitWord,
     onSuccess: refresh,
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409) return refresh()

@@ -171,3 +171,17 @@ export interface WordTest {
   date: string
   items: WordItem[]
 }
+
+/** GET /api/words */
+export interface WordPage {
+  items: WordCard[]
+  page: number
+  hasNext: boolean
+}
+
+/** 어휘에는 "모르겠어요"가 없다 */
+export interface WordAnswerRequest {
+  itemId: number
+  choice: ChoiceKey
+  elapsedMs: number | null
+}
