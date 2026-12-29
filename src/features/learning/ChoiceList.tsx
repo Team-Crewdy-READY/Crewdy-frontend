@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { type ReactNode, useId } from 'react'
 import { Icon } from '@/shared/ui/Icon'
 import type { AnswerResult, Choice, ChoiceKey, StudyItem } from './types'
 
@@ -30,13 +30,14 @@ export function ChoiceList({ choices, selected, onSelect, disabled, result, dont
           const color = isAnswer ? 'border-correct bg-correct-bg text-correct' : isPicked ? 'border-wrong bg-wrong-bg text-wrong' : 'border-line text-muted'
           return (
             <li key={key} className={`${row} ${color}`}>
-              <KeyAndText choiceKey={key} text={text} />
-              {(isAnswer || isPicked) && (
-                <span className="flex shrink-0 items-center gap-1 text-small font-bold">
-                  <Icon name={isAnswer ? 'check' : 'cross'} />
-                  {[isPicked && '내가 고른 답', isAnswer && '정답'].filter(Boolean).join(' · ')}
-                </span>
-              )}
+              <KeyAndText choiceKey={key} text={text}>
+                {(isAnswer || isPicked) && (
+                  <span className="flex shrink-0 items-center gap-1 text-small font-bold">
+                    <Icon name={isAnswer ? 'check' : 'cross'} />
+                    {[isPicked && '내가 고른 답', isAnswer && '정답'].filter(Boolean).join(' · ')}
+                  </span>
+                )}
+              </KeyAndText>
             </li>
           )
         })}
@@ -63,8 +64,9 @@ export function ChoiceList({ choices, selected, onSelect, disabled, result, dont
       {entries.map(([key, text]) => (
         <label key={key} className={`${row} ${pickable} ${selected === key ? 'border-primary bg-selected text-primary' : 'border-line hover:border-primary'}`}>
           {radio(key)}
-          <KeyAndText choiceKey={key} text={text} />
-          {selected === key && picked}
+          <KeyAndText choiceKey={key} text={text}>
+            {selected === key && picked}
+          </KeyAndText>
         </label>
       ))}
       {dontKnow && (
@@ -78,11 +80,15 @@ export function ChoiceList({ choices, selected, onSelect, disabled, result, dont
   )
 }
 
-function KeyAndText({ choiceKey, text }: { choiceKey: ChoiceKey; text: string }) {
+/** 표시(children)가 글과 한 줄에 들어가지 않으면 글을 좁히지 않고 아래 줄로 내린다 */
+function KeyAndText({ choiceKey, text, children }: { choiceKey: ChoiceKey; text: string; children?: ReactNode }) {
   return (
     <>
       <span className="rounded-lg border bg-white px-2 py-1 text-small font-bold">{choiceKey}</span>
-      <span className="min-w-0 flex-1 wrap-break-word">{text}</span>
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="max-w-full min-w-0 flex-auto wrap-break-word">{text}</span>
+        {children}
+      </span>
     </>
   )
 }
