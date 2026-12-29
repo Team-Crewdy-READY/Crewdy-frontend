@@ -1,14 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/shared/api/client'
-import { getPlan, getProgress, getTodayLessons, openTodayStudy, submitAnswer } from './api'
+import { getPlan, getProgress, getTodayLessons, getTodayReviews, openTodayStudy, openTodayWords, submitAnswer } from './api'
 
 export const todayStudyKey = ['study', 'today'] as const
 
-export const useTodayStudy = () => useQuery({ queryKey: todayStudyKey, queryFn: openTodayStudy })
+/** 부르면 오늘 세트가 만들어진다. 이미 불러온 세트를 보기만 하려면 enabled를 끈다 */
+export const useTodayStudy = (enabled = true) => useQuery({ queryKey: todayStudyKey, queryFn: openTodayStudy, enabled })
 
 export const progressKey = ['progress'] as const
 
 export const useProgress = (enabled = true) => useQuery({ queryKey: progressKey, queryFn: getProgress, enabled })
+
+export const todayReviewsKey = ['reviews', 'today'] as const
+
+/** 오늘 복습은 오늘 세트를 만들 때 함께 고른다. 세트를 연 다음에 enabled를 켠다 (API명세서 4-1) */
+export const useTodayReviews = (enabled: boolean) => useQuery({ queryKey: todayReviewsKey, queryFn: getTodayReviews, enabled })
+
+export const todayWordsKey = ['words', 'today'] as const
+
+/** 단어의 난이도에 쓸 수준은 오늘 세트를 열 때 정해진다. 세트를 연 다음에 enabled를 켠다 (API명세서 7-2) */
+export const useTodayWords = (enabled: boolean) => useQuery({ queryKey: todayWordsKey, queryFn: openTodayWords, enabled })
 
 export const planKey = ['plan'] as const
 
