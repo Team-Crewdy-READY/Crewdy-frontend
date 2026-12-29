@@ -4,7 +4,8 @@ import { getPlan, getProgress, getTodayReviews, openTodayStudy, openTodayWords, 
 
 export const todayStudyKey = ['study', 'today'] as const
 
-export const useTodayStudy = () => useQuery({ queryKey: todayStudyKey, queryFn: openTodayStudy })
+/** 부르면 오늘 세트가 만들어진다. 이미 불러온 세트를 보기만 하려면 enabled를 끈다 */
+export const useTodayStudy = (enabled = true) => useQuery({ queryKey: todayStudyKey, queryFn: openTodayStudy, enabled })
 
 export const progressKey = ['progress'] as const
 
