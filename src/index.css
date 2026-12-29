@@ -56,4 +56,11 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-primary;
   }
+  /* 모든 화면에서 스크롤바만 숨긴다. 스크롤은 그대로 된다 (화면설계 6장) */
+  * {
+    scrollbar-width: none;
+  }
+  *::-webkit-scrollbar {
+    display: none;
+  }
 }

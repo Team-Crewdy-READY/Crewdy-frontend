@@ -23,13 +23,12 @@ const MIN_LEARNERS = 5
 
 export const stock = { activeLearnerCount: 24 }
 
-/** 숨기고 다시 공개한 것은 새로고침하면 처음으로 돌아간다. 최근에 등록한 것부터다 */
+/** 숨기고 다시 공개한 것은 새로고침하면 처음으로 돌아간다. 번호가 작은 것부터다 */
 let details: QuestionDetail[] = []
 
 export function resetContent() {
   stock.activeLearnerCount = 24
-  details = questions
-    .map(({ questionId, type, level, sentence, choices, answer, explanation, choiceReasons, translation }): QuestionDetail => ({
+  details = questions.map(({ questionId, type, level, sentence, choices, answer, explanation, choiceReasons, translation }): QuestionDetail => ({
       questionId,
       code: `FAKE-${String(questionId).padStart(4, '0')}`,
       part: 5,
@@ -52,7 +51,6 @@ export function resetContent() {
       openReportCount: 0,
       version: 1,
     }))
-    .reverse()
 }
 resetContent()
 

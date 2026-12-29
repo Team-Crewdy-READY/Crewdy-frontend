@@ -13,6 +13,8 @@ type Tab = (typeof tabs)[number]['id']
 export function QuestionListPage() {
   const [filter, setFilter] = useState<QuestionFilter>({})
   const [activeTab, setActiveTab] = useState<Tab>('questions')
+  // 유형을 골라 목록으로 가면 앞에 연 문제와 알림을 비운다
+  const [tableKey, setTableKey] = useState(0)
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
 
   function moveTo(tab: Tab) {
@@ -48,13 +50,14 @@ export function QuestionListPage() {
         ))}
       </div>
       <section id="questions-panel" role="tabpanel" aria-labelledby="questions-tab" hidden={activeTab !== 'questions'}>
-        <QuestionTable filter={filter} onChange={setFilter} />
+        <QuestionTable key={tableKey} filter={filter} onChange={setFilter} />
       </section>
       <section id="stock-panel" role="tabpanel" aria-labelledby="stock-tab" hidden={activeTab !== 'stock'}>
         {activeTab === 'stock' && (
           <StockTable
             onSelectType={(type) => {
               setFilter({ type })
+              setTableKey((key) => key + 1)
               moveTo('questions')
             }}
           />
