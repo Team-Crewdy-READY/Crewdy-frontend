@@ -31,6 +31,7 @@ interface QuestionTableProps {
 export function QuestionTable({ filter, onChange }: QuestionTableProps) {
   const questions = useQuestions(filter)
   const [selected, setSelected] = useState<QuestionSummary | null>(null)
+  const [notice, setNotice] = useState('')
   const opener = useRef<HTMLButtonElement>(null)
   const firstFilter = useRef<HTMLSelectElement>(null)
   const page = filter.page ?? 0
@@ -44,6 +45,7 @@ export function QuestionTable({ filter, onChange }: QuestionTableProps) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      <output className={notice ? 'rounded-lg bg-selected p-3 text-small font-bold text-primary' : 'sr-only'}>{notice}</output>
       <div className={selected ? 'grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : ''}>
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap gap-4 rounded-xl border border-line bg-white p-4">
@@ -108,6 +110,7 @@ export function QuestionTable({ filter, onChange }: QuestionTableProps) {
                     onOpen={(button) => {
                       opener.current = button
                       setSelected(item)
+                      setNotice('')
                     }}
                   />
                 ))}
@@ -131,7 +134,7 @@ export function QuestionTable({ filter, onChange }: QuestionTableProps) {
             </fieldset>
           )}
         </div>
-        {selected && <QuestionPanel key={selected.questionId} question={selected} onClose={closePanel} />}
+        {selected && <QuestionPanel key={selected.questionId} question={selected} onClose={closePanel} onNotice={setNotice} />}
       </div>
     </div>
   )

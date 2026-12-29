@@ -1,27 +1,25 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { ErrorState } from '@/shared/ui/ErrorState'
 import { Icon } from '@/shared/ui/Icon'
 import { LoadingState } from '@/shared/ui/LoadingState'
+import { hiddenReasonLabels } from './labels'
 import { useQuestion } from './queries'
-import type { HiddenReasonCode, QuestionDetail, QuestionSummary } from './types'
+import { StatusDialog } from './StatusDialog'
+import type { QuestionDetail, QuestionStatus, QuestionSummary } from './types'
 
 const letters = ['A', 'B', 'C', 'D'] as const
 const permissionLabels = { ALLOWED: '허용', UNCHECKED: '확인 전', STOPPED: '중지' }
-const hiddenReasonLabels: Record<HiddenReasonCode, string> = {
-  WRONG_ANSWER: '정답이 틀림',
-  WRONG_CONTENT: '그 밖의 내용이 틀림',
-  RIGHTS: '권리 확인',
-  OTHER: '다른 이유',
-}
 
 interface QuestionPanelProps {
   question: Pick<QuestionSummary, 'questionId' | 'code'>
   onClose: () => void
+  /** 숨기거나 다시 공개한 결과를 목록 위에 알린다. 비우면 지운다 */
+  onNotice: (notice: string) => void
 }
 
 /** 목록 오른쪽에 여는 문제 하나 (화면설계 3-8) */
-export function QuestionPanel({ question: { questionId, code }, onClose }: QuestionPanelProps) {
+export function QuestionPanel({ question: { questionId, code }, onClose, onNotice }: QuestionPanelProps) {
   const question = useQuestion(questionId)
   const titleRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => titleRef.current?.focus(), [])
@@ -41,7 +39,10 @@ export function QuestionPanel({ question: { questionId, code }, onClose }: Quest
         </Button>
       </div>
       {question.data ? (
-        <Detail question={question.data} />
+        <>
+          <Detail question={question.data} />
+          <StatusActions question={question.data} onNotice={onNotice} />
+        </>
       ) : question.isError ? (
         <ErrorState onRetry={() => question.refetch()} />
       ) : (
@@ -115,5 +116,40 @@ function Detail({ question }: { question: QuestionDetail }) {
         )}
       </div>
     </>
+  )
+}
+
+function StatusActions({ question, onNotice }: { question: QuestionDetail; onNotice: (notice: string) => void }) {
+  const [open, setOpen] = useState(false)
+  // 여는 횟수를 key로 써서 다시 열면 이유를 비운다
+  const [dialog, setDialog] = useState<{ target: QuestionStatus; count: number }>({ target: 'HIDDEN', count: 0 })
+  const published = question.status === 'PUBLISHED'
+  return (
+    <div className="flex justify-end border-t border-line pt-3">
+      {published || question.permissionStatus === 'ALLOWED' ? (
+        <Button
+          variant={published ? 'secondary' : 'primary'}
+          onClick={() => {
+            onNotice('')
+            setDialog({ target: published ? 'HIDDEN' : 'PUBLISHED', count: dialog.count + 1 })
+            setOpen(true)
+          }}
+        >
+          {published ? '숨기기' : '다시 공개'}
+        </Button>
+      ) : (
+        <p className="text-small text-muted">사용 허락을 확인해야 다시 공개할 수 있어요</p>
+      )}
+      <StatusDialog
+        key={dialog.count}
+        question={question}
+        target={dialog.target}
+        open={open}
+        onClose={(notice = '') => {
+          setOpen(false)
+          onNotice(notice)
+        }}
+      />
+    </div>
   )
 }
