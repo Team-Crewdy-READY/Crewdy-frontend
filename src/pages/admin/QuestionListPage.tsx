@@ -1,13 +1,13 @@
-import { useNavigate } from 'react-router'
-import { Button } from '@/shared/ui/Button'
-import { EmptyState } from '@/shared/ui/EmptyState'
+import { useState } from 'react'
+import { QuestionTable } from '@/features/content/QuestionTable'
+import type { QuestionFilter } from '@/features/content/types'
 
 export function QuestionListPage() {
-  const navigate = useNavigate()
+  const [filter, setFilter] = useState<QuestionFilter>({})
   return (
-    <>
+    <div className="flex min-w-0 flex-col gap-4">
       <h1 className="text-title">문제 목록</h1>
-      <EmptyState message="화면을 준비하고 있어요" action={<Button onClick={() => navigate('/')}>홈으로</Button>} />
-    </>
+      <QuestionTable filter={filter} onChange={setFilter} />
+    </div>
   )
 }
