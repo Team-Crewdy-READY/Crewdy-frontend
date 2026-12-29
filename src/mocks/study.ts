@@ -56,12 +56,30 @@ function openToday(): StudySet {
   return { date: me.today, requestedCount: todaySet.requestedCount, pickedBy: 'RULE', typeReasons, items }
 }
 
-function answer(itemId: number, body: Omit<AnswerRequest, 'itemId'> | undefined): AnswerResult {
-  // 값 → 있는지 → 지금 상태의 순서로 본다 (API명세서 1-6)
-  const choice = body?.choice
+/** 고른 답의 값을 본다. 오늘의 학습과 복습이 함께 쓴다 */
+export function checkChoice(choice: Choice | undefined) {
   if (!choice || !['A', 'B', 'C', 'D', 'DONT_KNOW'].includes(choice)) {
     throw new MockError(400, 'INVALID_INPUT', '입력한 내용을 확인해 주세요.', [{ name: 'choice', message: '보기를 골라 주세요.' }])
   }
+  return choice
+}
+
+/** 틀린 원인과 다음 복습일은 부르는 쪽이 정한다 */
+export const grade = (question: MockQuestion, choice: Choice, elapsedMs: number | null) => ({
+  choice,
+  correct: choice === question.answer,
+  answer: question.answer,
+  type: question.type,
+  elapsedMs: elapsedMs && elapsedMs > 0 ? Math.min(elapsedMs, MAX_ELAPSED_MS) : null,
+  source: 'PARTNER' as const,
+  explanation: question.explanation,
+  choiceReasons: question.choiceReasons,
+  translation: question.translation,
+})
+
+function answer(itemId: number, body: Omit<AnswerRequest, 'itemId'> | undefined): AnswerResult {
+  // 값 → 있는지 → 지금 상태의 순서로 본다 (API명세서 1-6)
+  const choice = checkChoice(body?.choice)
   const question = getTodayQuestions()[itemId - itemIdOf(0)]
   if (!question) throw new MockError(404, 'NOT_FOUND', '찾을 수 없어요.')
 
@@ -71,21 +89,12 @@ function answer(itemId: number, body: Omit<AnswerRequest, 'itemId'> | undefined)
     throw new MockError(409, 'ALREADY_ANSWERED', '이미 답을 낸 문제예요.')
   }
 
-  const elapsedMs = body.elapsedMs && body.elapsedMs > 0 ? Math.min(body.elapsedMs, MAX_ELAPSED_MS) : null
-  const correct = choice === question.answer
+  const graded = grade(question, choice, body?.elapsedMs ?? null)
   const result: AnswerResult = {
+    ...graded,
     answerId: me.accountId * 100_000 + question.questionId,
-    choice,
-    correct,
-    answer: question.answer,
-    type: question.type,
-    cause: causeOf(question, choice, elapsedMs),
-    elapsedMs,
-    source: 'PARTNER',
-    explanation: question.explanation,
-    choiceReasons: question.choiceReasons,
-    translation: question.translation,
-    nextReviewDate: correct ? null : NEXT_REVIEW_DATE,
+    cause: causeOf(question, choice, graded.elapsedMs),
+    nextReviewDate: graded.correct ? null : NEXT_REVIEW_DATE,
   }
   results.set(itemId, result)
   return result

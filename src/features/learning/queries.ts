@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/shared/api/client'
-import { getPlan, getProgress, getTodayLessons, getTodayReviews, getWords, openTodayStudy, openTodayWords, submitAnswer, submitWord } from './api'
+import { getPlan, getProgress, getTodayLessons, getTodayReviews, getWords, openTodayStudy, openTodayWords, submitAnswer, submitReview, submitWord } from './api'
 
 export const todayStudyKey = ['study', 'today'] as const
 
@@ -15,6 +15,18 @@ export const todayReviewsKey = ['reviews', 'today'] as const
 
 /** 오늘 복습은 오늘 세트를 만들 때 함께 고른다. 세트를 연 다음에 enabled를 켠다 (API명세서 4-1) */
 export const useTodayReviews = (enabled: boolean) => useQuery({ queryKey: todayReviewsKey, queryFn: getTodayReviews, enabled })
+
+export function useSubmitReview() {
+  const queryClient = useQueryClient()
+  const refresh = () => Promise.all([todayReviewsKey, progressKey].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+  return useMutation({
+    mutationFn: submitReview,
+    onSuccess: refresh,
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) return refresh()
+    },
+  })
+}
 
 export const todayWordsKey = ['words', 'today'] as const
 

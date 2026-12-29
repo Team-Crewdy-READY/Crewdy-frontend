@@ -39,7 +39,7 @@ function pointOf(type: string, text: Pick<AnalysisPoint, 'finding' | 'action'>):
     type,
     ...text,
     lesson: lesson ? { lessonId: lesson.lessonId, title: lesson.title } : null,
-    wrongAnswerIds: answersOf(type).filter((result) => !result.correct).map(({ answerId }) => answerId),
+    wrongAnswerIds: answersOf(type).flatMap(({ correct, answerId }) => (correct || answerId === null ? [] : [answerId])),
   }
 }
 

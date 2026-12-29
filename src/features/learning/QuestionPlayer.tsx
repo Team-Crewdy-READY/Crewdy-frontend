@@ -10,6 +10,8 @@ interface QuestionPlayerProps {
   question: Pick<StudyItem, 'part' | 'sentence' | 'choices'>
   /** 세트에서 몇 번째 문제인지 */
   number: number
+  /** 오답 복습이면 맞혀도 다음 복습일이나 복습을 마친 것을 보인다 */
+  review?: boolean
   onSubmit: (choice: Choice, elapsedMs: number | null) => Promise<AnswerResult>
   onNext: () => void
 }
@@ -27,7 +29,7 @@ const causeNames: Record<Cause, string> = {
 const toMonthDay = (date: string) => `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일`
 
 /** 한 문제를 푼다. 문제가 바뀌면 부르는 쪽이 key를 바꿔 새로 연다. */
-export function QuestionPlayer({ question, number, onSubmit, onNext }: QuestionPlayerProps) {
+export function QuestionPlayer({ question, number, review = false, onSubmit, onNext }: QuestionPlayerProps) {
   const [choice, setChoice] = useState<Choice | null>(null)
   const [status, setStatus] = useState<'idle' | 'sending' | 'failed'>('idle')
   const [result, setResult] = useState<AnswerResult | null>(null)
@@ -88,10 +90,11 @@ export function QuestionPlayer({ question, number, onSubmit, onNext }: QuestionP
               {result.correct ? '정답이에요' : '아쉬워요'}
               {result.cause && ` · ${causeNames[result.cause]}`}
             </h3>
-            {!result.correct && result.nextReviewDate && <p className="text-small">다음 복습일 {toMonthDay(result.nextReviewDate)}</p>}
+            {result.nextReviewDate && <p className="text-small">다음 복습일 {toMonthDay(result.nextReviewDate)}</p>}
+            {review && result.correct && !result.nextReviewDate && <p className="text-small">복습을 모두 마쳤어요</p>}
           </div>
           <Explanation result={result} />
-          <ReportProblem />
+          {result.answerId !== null && <ReportProblem />}
           <Button onClick={onNext}>
             다음 문제 <Icon name="arrow" />
           </Button>

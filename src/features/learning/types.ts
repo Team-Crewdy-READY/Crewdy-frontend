@@ -5,7 +5,8 @@ export type Cause = 'TRAP' | 'VOCA' | 'GRAMMAR' | 'RUSHED' | 'CONCEPT' | 'UNKNOW
 
 /** 답을 낸 뒤에만 온다 (API명세서 3-2) */
 export interface AnswerResult {
-  answerId: number
+  /** 첫 풀이의 번호. 복습에서 첫 풀이가 없으면 null이다 (API명세서 4-2) */
+  answerId: number | null
   choice: Choice
   correct: boolean
   answer: ChoiceKey
@@ -145,6 +146,14 @@ export interface ReviewItem {
 export interface TodayReviews {
   items: ReviewItem[]
   restCount: number
+}
+
+/** POST /api/reviews/{reviewId}/answer. round는 받은 값을 그대로 보낸다 */
+export interface ReviewAnswerRequest {
+  reviewId: number
+  round: number
+  choice: Choice
+  elapsedMs: number | null
 }
 
 export interface WordCard {
