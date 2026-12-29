@@ -25,5 +25,5 @@ pnpm dev
 - 새 API는 `features/<도메인>/`의 `types.ts`·`api.ts`·`queries.ts`에 쓰고, 가짜 응답은 `mocks/`에 도메인 파일로 만들어 `mocks/server.ts`에 더한다.
 - 주소 끝에 `?mock=loading`이나 `?mock=error`를 붙이면 불러오는 중과 오류 화면을 볼 수 있다. `&api=/api/me/plan`을 더하면 그 API만 그렇게 된다.
 - `?time=23:44:50`을 붙이면 앱을 연 시각이 그때(KST)가 된다. 종료 알림을 볼 때 `?state=l2&time=23:44:50`처럼 쓴다.
-- `?state=l2`를 붙이면 며칠 푼 사람으로 시작한다. 홈의 상태는 `skipped`, `solving`, `done`, `noweak`, `short`, `empty`다 (`src/mocks/scenarios.ts`). 콘텐츠 관리는 `rights`(허락이 중지된 문제), `fewlearners`(학습한 사람이 5명보다 적음)다.
+- `?state=l2`를 붙이면 며칠 푼 사람으로 시작한다. 홈의 상태는 `skipped`, `solving`, `done`, `noweak`, `short`, `empty`다 (`src/mocks/scenarios.ts`). 분석 칸은 `l2done`(기다린 뒤 AI 예시 문장), `pending`(계속 기다림), `fallback`(정해진 문장), `done`(분석 없음)이고, 개념 자료는 `lesson`에만 있다. 콘텐츠 관리는 `rights`(허락이 중지된 문제), `fewlearners`(학습한 사람이 5명보다 적음)다.
 - 답은 메모리에만 남아서 새로고침하면 처음으로 돌아간다.

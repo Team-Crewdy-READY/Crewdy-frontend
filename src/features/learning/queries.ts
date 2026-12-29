@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/shared/api/client'
-import { getPlan, getProgress, getTodayReviews, getWords, openTodayStudy, openTodayWords, submitAnswer, submitWord } from './api'
+import { getPlan, getProgress, getTodayLessons, getTodayReviews, getWords, openTodayStudy, openTodayWords, submitAnswer, submitWord } from './api'
 
 export const todayStudyKey = ['study', 'today'] as const
 
@@ -24,6 +24,10 @@ export const useTodayWords = (enabled: boolean) => useQuery({ queryKey: todayWor
 export const planKey = ['plan'] as const
 
 export const usePlan = () => useQuery({ queryKey: planKey, queryFn: getPlan })
+
+export const todayLessonsKey = ['lessons', 'today'] as const
+
+export const useTodayLessons = () => useQuery({ queryKey: todayLessonsKey, queryFn: getTodayLessons })
 
 export function useSubmitAnswer() {
   const queryClient = useQueryClient()

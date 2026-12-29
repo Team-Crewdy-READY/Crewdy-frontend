@@ -1,5 +1,6 @@
 import { matchPath } from 'react-router'
 import { accountHandlers, me } from './account'
+import { analysisHandlers } from './analysis'
 import { contentHandlers } from './content'
 import type { MockHandler } from './handler'
 import { MockError } from './handler'
@@ -11,7 +12,7 @@ import { studyHandlers } from './study'
 import { wordHandlers } from './words'
 
 /** 새 API의 가짜 응답은 도메인 파일에 만들고 여기에 더한다. */
-const handlers: MockHandler[] = [...accountHandlers, ...contentHandlers, ...planHandlers, ...progressHandlers, ...reviewHandlers, ...studyHandlers, ...wordHandlers]
+const handlers: MockHandler[] = [...accountHandlers, ...analysisHandlers, ...contentHandlers, ...planHandlers, ...progressHandlers, ...reviewHandlers, ...studyHandlers, ...wordHandlers]
 
 const json = (status: number, body: unknown) => Response.json(body, { status })
 

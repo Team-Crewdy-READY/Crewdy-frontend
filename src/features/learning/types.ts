@@ -115,6 +115,15 @@ export interface Plan {
   comment: { status: string; message: string; tips: string[] }
 }
 
+/** GET /api/lessons/today의 items (API명세서 6장) */
+export interface Lesson {
+  lessonId: number
+  part: number
+  type: string
+  title: string
+  body: string
+}
+
 export interface AnswerRequest {
   itemId: number
   choice: Choice
