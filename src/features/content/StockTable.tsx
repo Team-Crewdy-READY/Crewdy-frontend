@@ -3,7 +3,8 @@ import { useQuestionStock } from './queries'
 import { SkeletonRows } from './SkeletonRows'
 
 const columns = ['유형', '난이도', '공개한 문제', '안 푼 문제 (적게 남은 5명 평균)']
-const cell = 'px-3 py-2 wrap-break-word'
+const cell = 'px-3 py-2 wrap-break-word max-md:px-2'
+const widths = ['w-1/4 md:w-1/6', 'w-1/6', 'w-1/5 md:w-1/6', '']
 
 /** 유형과 난이도마다 안 푼 문제 수. 모자란다고 볼 기준이 없어 색이나 경고를 쓰지 않는다 (화면설계 3-8) */
 export function StockTable({ onSelectType }: { onSelectType: (type: string) => void }) {
@@ -27,7 +28,7 @@ export function StockTable({ onSelectType }: { onSelectType: (type: string) => v
           <thead className="border-b border-line bg-background text-muted">
             <tr>
               {columns.map((label, index) => (
-                <th key={label} scope="col" className={`${cell} ${index < 3 ? 'w-1/6' : ''} font-bold`}>
+                <th key={label} scope="col" className={`${cell} ${widths[index]} font-bold`}>
                   {label}
                 </th>
               ))}
@@ -49,7 +50,7 @@ export function StockTable({ onSelectType }: { onSelectType: (type: string) => v
                     type="button"
                     aria-label={`${type} 난이도 ${level} 문제 보기`}
                     onClick={() => onSelectType(type)}
-                    className="min-h-touch cursor-pointer text-left font-bold underline after:absolute after:inset-0 after:content-['']"
+                    className="min-h-touch cursor-pointer text-left font-bold underline after:absolute after:inset-0 after:content-[''] max-md:min-w-touch"
                   >
                     {type}
                   </button>
@@ -58,7 +59,7 @@ export function StockTable({ onSelectType }: { onSelectType: (type: string) => v
                 <td className={`${cell} tabular-nums`}>{publishedCount}</td>
                 <td className={`${cell} tabular-nums`}>
                   {lowUnsolvedAverage ?? '—'}
-                  {publishedCount === 0 && <span className="ml-2">공개한 문제 없음</span>}
+                  {publishedCount === 0 && <span className="ml-2 max-md:ml-0 max-md:block">공개한 문제 없음</span>}
                 </td>
               </tr>
             ))}

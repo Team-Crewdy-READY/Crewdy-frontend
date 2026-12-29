@@ -1,3 +1,4 @@
+/* oxlint-disable jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role -- 휴대폰에서 표를 카드로 바꾸면 display가 달라져 표의 역할이 사라지는 브라우저가 있다 */
 import { useRef, useState } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { EmptyState } from '@/shared/ui/EmptyState'
@@ -22,6 +23,8 @@ const columns = [
   { label: '문제 오류', width: 'w-1/8' },
 ]
 const cell = 'px-3 py-2 wrap-break-word'
+/** 768px보다 좁으면 줄마다 카드로 보인다 (화면설계 3-8) */
+const card = 'max-md:rounded-xl max-md:border max-md:border-line'
 
 interface QuestionTableProps {
   filter: QuestionFilter
@@ -70,23 +73,28 @@ export function QuestionTable({ filter, onChange }: QuestionTableProps) {
               </label>
             ))}
           </div>
-          <div className="min-w-0 overflow-x-auto rounded-xl border border-line bg-white">
+          <div className="min-w-0 overflow-x-auto rounded-xl border border-line bg-white max-md:overflow-visible max-md:rounded-none max-md:border-0 max-md:bg-transparent">
             {questions.isPending && <output className="sr-only">불러오는 중</output>}
-            <table aria-label="문제 목록" aria-busy={questions.isPending} className="w-full min-w-[35rem] table-fixed text-left text-small">
-              <thead className="border-b border-line bg-background text-muted">
-                <tr>
+            <table
+              role="table"
+              aria-label="문제 목록"
+              aria-busy={questions.isPending}
+              className="w-full table-fixed text-left text-small max-md:block md:min-w-[35rem]"
+            >
+              <thead role="rowgroup" className="border-b border-line bg-background text-muted max-md:sr-only">
+                <tr role="row">
                   {columns.map(({ label, width }) => (
-                    <th key={label} scope="col" className={`${cell} ${width} font-bold`}>
+                    <th key={label} role="columnheader" scope="col" className={`${cell} ${width} font-bold`}>
                       {label}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
-                {questions.isPending && <SkeletonRows columns={columns.length} />}
+              <tbody role="rowgroup" className="divide-line max-md:grid max-md:gap-3 md:divide-y">
+                {questions.isPending && <SkeletonRows columns={columns.length} className={`${card} max-md:grid max-md:grid-cols-3 max-md:bg-white`} />}
                 {!questions.isPending && rows.length === 0 && (
-                  <tr>
-                    <td colSpan={columns.length} className="px-4">
+                  <tr role="row" className={`${card} max-md:block max-md:bg-white`}>
+                    <td role="cell" colSpan={columns.length} className="px-4 max-md:block">
                       {questions.data ? (
                         <EmptyState
                           message="조건에 맞는 문제가 없어요"
@@ -143,33 +151,48 @@ export function QuestionTable({ filter, onChange }: QuestionTableProps) {
 function QuestionRow({ item, active, onOpen }: { item: QuestionSummary; active: boolean; onOpen: (button: HTMLButtonElement) => void }) {
   const published = item.status === 'PUBLISHED'
   return (
-    <tr className={`relative hover:bg-background ${active ? 'bg-selected' : ''}`}>
-      <th scope="row" className={cell}>
+    <tr
+      role="row"
+      className={`relative hover:bg-background max-md:grid max-md:grid-cols-3 max-md:items-center max-md:p-3 ${card} ${active ? 'bg-selected' : 'max-md:bg-white'}`}
+    >
+      <th role="rowheader" scope="row" className={`${cell} max-md:col-span-2 max-md:col-start-1 max-md:row-start-1 max-md:p-0`}>
         <button
           type="button"
           aria-expanded={active}
           aria-controls={active ? 'question-detail' : undefined}
           onClick={(event) => onOpen(event.currentTarget)}
-          className="min-h-touch cursor-pointer font-bold whitespace-nowrap text-primary tabular-nums underline after:absolute after:inset-0 after:content-['']"
+          className="min-h-touch cursor-pointer font-bold whitespace-nowrap text-primary tabular-nums underline after:absolute after:inset-0 after:content-[''] max-md:min-w-touch"
         >
           {item.code}
         </button>
       </th>
-      <td className={cell}>{item.type}</td>
-      <td className={`${cell} tabular-nums`}>{item.level}</td>
-      <td className={cell}>
+      <td role="cell" className={`${cell} max-md:col-start-1 max-md:row-start-2 max-md:px-0`}>
+        {item.type}
+      </td>
+      <td role="cell" className={`${cell} tabular-nums max-md:col-start-2 max-md:row-start-2 max-md:px-0`}>
+        <span aria-hidden="true" className="md:hidden">
+          난이도{' '}
+        </span>
+        {item.level}
+      </td>
+      <td role="cell" className={`${cell} min-w-0 max-md:col-span-3 max-md:col-start-1 max-md:row-start-3 max-md:px-0`}>
         <span title={item.sentence} lang="en" className="block truncate">
           {item.sentence}
         </span>
       </td>
-      <td className={cell}>
+      <td role="cell" className={`${cell} max-md:col-start-3 max-md:row-start-1 max-md:justify-self-end max-md:p-0`}>
         <span
           className={`inline-block rounded-full px-2 py-1 font-bold whitespace-nowrap ${published ? 'bg-correct-bg text-correct' : 'bg-disabled text-disabled-text'}`}
         >
           {published ? '공개' : '숨김'}
         </span>
       </td>
-      <td className={`${cell} text-muted tabular-nums`}>{item.openReportCount > 0 ? `${item.openReportCount}건` : '-'}</td>
+      <td role="cell" className={`${cell} text-muted tabular-nums max-md:col-start-3 max-md:row-start-2 max-md:px-0`}>
+        <span aria-hidden="true" className="md:hidden">
+          문제 오류{' '}
+        </span>
+        {item.openReportCount > 0 ? `${item.openReportCount}건` : '-'}
+      </td>
     </tr>
   )
 }

@@ -35,7 +35,7 @@ export function ConfirmDialog({ open, title, confirmLabel, onConfirm, onCancel, 
       onClose={() => {
         if (open) ref.current?.showModal()
       }}
-      className="m-auto w-full max-w-learner rounded-2xl border border-line bg-white p-4 text-text backdrop:bg-text/50"
+      className="m-auto max-h-[calc(100dvh-var(--spacing-8))] w-[calc(100%-var(--spacing-8))] max-w-learner overflow-y-auto rounded-2xl border border-line bg-white p-4 text-text backdrop:bg-text/50"
     >
       <h2 id={titleId} className="text-title">
         {title}

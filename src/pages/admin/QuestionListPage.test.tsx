@@ -138,8 +138,9 @@ test('[화면설계 3-8] 숨기지 못하면 이유를 남기고 다시 시도�
   expect(panel.getByText(/권리 확인 — 먼저 숨김/)).toBeTruthy()
 })
 
-test('[FR-CNT-009] 안 푼 문제가 적은 것부터 보이고, 줄을 누르면 그 유형으로 거른 목록이 열린다', async () => {
+test('[FR-CNT-009] 안 푼 문제가 적은 것부터 보이고, 줄을 누르면 그 유형으로 거른 목록만 열린다', async () => {
   open()
+  await openPanel('FAKE-0024')
   openStock()
   await screen.findByRole('button', { name: '전치사 난이도 3 문제 보기' })
   expect(screen.getByText('최근 7일에 학습한 사람 24명')).toBeTruthy()
@@ -151,6 +152,7 @@ test('[FR-CNT-009] 안 푼 문제가 적은 것부터 보이고, 줄을 누르�
     ['전치사', '3', '40', '2'],
   ])
   press('전치사 난이도 3 문제 보기')
+  expect(screen.queryByRole('region', { name: 'FAKE-0024' })).toBeNull()
   // 새 목록이 올 때까지 앞의 목록이 남아 있다
   await waitFor(() => expect(codes()).toEqual(['FAKE-0015', 'FAKE-0014', 'FAKE-0013']))
   expect(screen.getByLabelText<HTMLSelectElement>('유형').value).toBe('전치사')
