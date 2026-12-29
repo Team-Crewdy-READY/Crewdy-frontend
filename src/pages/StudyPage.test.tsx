@@ -108,6 +108,20 @@ test('[API명세서 1-6] 답은 저장됐는데 응답만 끊기면, 다른 답�
   expect(screen.getByRole('region', { name: '문제 2' })).toBeTruthy()
 })
 
+test('[D-061] 풀던 도중 23:45가 되면 종료 알림이 보이고, 고른 답이 남는다', async () => {
+  sessionStorage.clear()
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-13T23:44:59+09:00'))
+  open()
+  await pick('모르겠어요')
+  expect(screen.queryByRole('status')).toBeNull()
+  clock.mockReturnValue(Date.parse('2027-01-13T23:45:00+09:00'))
+  expect((await screen.findByRole('status', {}, { timeout: 3000 })).textContent).toBe('15분 뒤 오늘 기록이 종료돼요')
+  expect(screen.getByRole('radio', { checked: true, name: /모르겠어요/ })).toBeTruthy()
+  press('종료 알림 닫기')
+  expect(screen.queryByRole('status')).toBeNull()
+  clock.mockRestore()
+})
+
 test('[D-054] 날짜가 바뀌면 알리고 오늘의 학습을 연다', async () => {
   open()
   await pick('모르겠어요')

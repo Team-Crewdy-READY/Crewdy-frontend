@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
+import { ClosingNotice } from '@/features/learning/ClosingNotice'
 import { QuestionPlayer } from '@/features/learning/QuestionPlayer'
 import { useSubmitAnswer, useTodayStudy } from '@/features/learning/queries'
 import type { Choice } from '@/features/learning/types'
@@ -67,13 +68,16 @@ export function StudyPage() {
   }
 
   return (
-    <SolvingFrame
-      label="오늘의 학습"
-      title="문제 풀이"
-      onExit={() => navigate('/')}
-      progress={items && { done: items.filter(({ result }) => result).length, total: items.length }}
-    >
-      {content()}
-    </SolvingFrame>
+    <>
+      <ClosingNotice />
+      <SolvingFrame
+        label="오늘의 학습"
+        title="문제 풀이"
+        onExit={() => navigate('/')}
+        progress={items && { done: items.filter(({ result }) => result).length, total: items.length }}
+      >
+        {content()}
+      </SolvingFrame>
+    </>
   )
 }
