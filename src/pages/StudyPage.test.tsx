@@ -50,7 +50,7 @@ test('[FR-LRN-002] 골라야 확인할 수 있고, 채점한 뒤에만 정답·�
   open()
   await screen.findByRole('radio', { name: '모르겠어요' })
   expect(screen.getByRole<HTMLButtonElement>('button', { name: '정답 확인' }).disabled).toBe(true)
-  for (const hidden of [/정답이에요|아쉬워요/, '해설', '해석', /^유형/, '왜 답이 아닐까요?', '다음 문제']) {
+  for (const hidden of [/정답이에요|아쉬워요/, '해설', '해석', /^유형/, '왜 답이 아닐까요?', '문제 오류 알리기', '다음 문제']) {
     expect(screen.queryByText(hidden), String(hidden)).toBeNull()
   }
 
@@ -69,12 +69,15 @@ test('[FR-LRN-002] 골라야 확인할 수 있고, 채점한 뒤에만 정답·�
   expect(screen.queryByText('해설')).toBeNull()
 })
 
-test('[FR-ETC-002] 모르겠어요는 원인 없이 틀림이다', async () => {
+test('[FR-ETC-002·003] 모르겠어요는 원인 없이 틀림이고, 오류를 알리면 접수됐다고 보인다', async () => {
   open()
   await pick('모르겠어요')
   press('정답 확인')
   expect(await screen.findByRole('heading', { name: '아쉬워요' })).toBeTruthy()
   expect(screen.getByText('모르겠어요 · 내가 고른 답')).toBeTruthy()
+  press('문제 오류 알리기')
+  press('오타')
+  expect(screen.getByText('접수됐어요')).toBeTruthy()
 })
 
 test('[화면설계 3-3] 답이 전해지지 않으면 고른 답을 남기고 다시 보낸다', async () => {
@@ -86,6 +89,23 @@ test('[화면설계 3-3] 답이 전해지지 않으면 고른 답을 남기고 �
   expect(screen.getByRole<HTMLInputElement>('radio', { name: /모르겠어요/ }).checked).toBe(true)
   press('다시 보내기')
   expect(await screen.findByRole('heading', { name: '아쉬워요' })).toBeTruthy()
+})
+
+test('[API명세서 1-6] 답은 저장됐는데 응답만 끊기면, 다른 답을 보내도 처음 낸 답의 채점을 보인다', async () => {
+  open()
+  await pick('모르겠어요')
+  const mockFetch = globalThis.fetch
+  failNextAnswer(async () => {
+    await mockFetch('/api/study/items/1001/answer', { method: 'POST', body: JSON.stringify({ choice: 'DONT_KNOW', elapsedMs: null }) })
+    throw new TypeError('offline')
+  })
+  press('정답 확인')
+  await screen.findByRole('alert')
+  fireEvent.click(screen.getAllByRole('radio')[0]!)
+  press('다시 보내기')
+  expect(await screen.findByText('모르겠어요 · 내가 고른 답')).toBeTruthy()
+  press('다음 문제')
+  expect(screen.getByRole('region', { name: '문제 2' })).toBeTruthy()
 })
 
 test('[D-054] 날짜가 바뀌면 알리고 오늘의 학습을 연다', async () => {

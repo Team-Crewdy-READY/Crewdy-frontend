@@ -3,6 +3,7 @@ import { Button } from '@/shared/ui/Button'
 import { Icon } from '@/shared/ui/Icon'
 import { ChoiceList } from './ChoiceList'
 import { Explanation } from './Explanation'
+import { ReportProblem } from './ReportProblem'
 import type { AnswerResult, Cause, Choice, StudyItem } from './types'
 
 interface QuestionPlayerProps {
@@ -90,6 +91,7 @@ export function QuestionPlayer({ question, number, onSubmit, onNext }: QuestionP
             {!result.correct && result.nextReviewDate && <p className="text-small">다음 복습일 {toMonthDay(result.nextReviewDate)}</p>}
           </div>
           <Explanation result={result} />
+          <ReportProblem />
           <Button onClick={onNext}>
             다음 문제 <Icon name="arrow" />
           </Button>

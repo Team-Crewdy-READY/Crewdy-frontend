@@ -27,6 +27,11 @@ export function StudyPage() {
       return await submitAnswer.mutateAsync({ itemId, choice, elapsedMs })
     } catch (error) {
       if (error instanceof ApiError && error.code === 'SET_CLOSED') setDayChanged(true)
+      if (error instanceof ApiError && error.code === 'ALREADY_ANSWERED') {
+        // 답은 저장됐는데 응답만 끊겼다. 처음 낸 답과 채점을 보인다 (API명세서 1-6)
+        const saved = (await study.refetch()).data?.items.find((one) => one.itemId === itemId)?.result
+        if (saved) return saved
+      }
       throw error
     }
   }
