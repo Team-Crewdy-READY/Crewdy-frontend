@@ -2,11 +2,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { me } from '@/mocks/account'
 import { installMockServer } from '@/mocks/server'
 import { routes } from './routes'
 
 const realFetch = globalThis.fetch
-beforeEach(() => installMockServer(0))
+beforeEach(() => {
+  installMockServer(0)
+  // 목표가 없으면 홈이 목표 설정으로 보낸다
+  me.goal = { targetScore: null, examDate: null, dailyCount: null }
+})
 afterEach(() => {
   cleanup()
   globalThis.fetch = realFetch

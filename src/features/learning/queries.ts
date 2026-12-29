@@ -12,7 +12,9 @@ export const useProgress = (enabled = true) => useQuery({ queryKey: progressKey,
 
 export function useSubmitAnswer() {
   const queryClient = useQueryClient()
-  const refresh = () => queryClient.invalidateQueries({ queryKey: todayStudyKey })
+  // 답을 내면 세트와 현황이 함께 바뀐다
+  const refresh = () =>
+    Promise.all([todayStudyKey, progressKey].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
   return useMutation({
     mutationFn: submitAnswer,
     onSuccess: refresh,

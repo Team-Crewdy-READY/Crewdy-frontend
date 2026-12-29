@@ -10,7 +10,7 @@ const L2_STATS = {
   품사: [9, 7], '문장 구조': [9, 8], 시제: [20, 15], 준동사: [8, 7], 전치사: [12, 5], 접속사: [9, 4], '문맥 어휘': [8, 7], '관용 표현': [8, 7],
 } satisfies typeof todaySet.stats
 /** 가상데이터 6-1: L1이 틀리는 답. 나머지는 모두 맞힌다 */
-const L1_WRONG: Record<number, Choice> = { 2: 'D', 3: 'C', 9: 'DONT_KNOW', 11: 'D', 14: 'A', 16: 'A', 22: 'B' }
+const L1_WRONG: Record<number, [Choice, number?]> = { 2: ['D', 8_000], 3: ['C'], 9: ['DONT_KNOW'], 11: ['D'], 14: ['A'], 16: ['A'], 22: ['B'] }
 
 const L1: Partial<Me> = { accountId: 1, name: '김토익', goal: null }
 const SKIPPED = { targetScore: null, examDate: null, dailyCount: null }

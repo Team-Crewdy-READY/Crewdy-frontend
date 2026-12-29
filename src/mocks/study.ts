@@ -21,8 +21,11 @@ const itemIdOf = (index: number) => me.accountId * 1000 + index + 1
 
 function causeOf(question: MockQuestion, choice: Choice, elapsedMs: number | null) {
   if (choice === 'DONT_KNOW' || choice === question.answer) return null
-  // L1은 약한 유형이 없어 "개념 부족"은 나오지 않는다 (기획안 5-5)
-  return question.marks[choice] ?? (elapsedMs !== null && elapsedMs <= RUSHED_MS ? 'RUSHED' : 'UNKNOWN')
+  // 보기 표시 → 서두름 → 개념 부족의 순서로 본다 (기획안 5-5)
+  if (question.marks[choice]) return question.marks[choice]
+  if (elapsedMs !== null && elapsedMs <= RUSHED_MS) return 'RUSHED'
+  const [solved, correct] = todaySet.stats[question.type] ?? [0, 0]
+  return solved >= 10 && correct / solved < 0.7 ? 'CONCEPT' : 'UNKNOWN'
 }
 
 function openToday(): StudySet {
@@ -88,11 +91,14 @@ function answer(itemId: number, body: Omit<AnswerRequest, 'itemId'> | undefined)
   return result
 }
 
-/** 앞의 count문제를 푼 상태로 만든다. wrong에 없는 문제는 맞힌다. */
-export function solve(count: number, wrong: Record<number, Choice> = {}) {
+/** 앞의 count문제를 푼 상태로 만든다. wrong에 없는 문제는 맞힌다. 시간을 안 적으면 25초다. */
+export function solve(count: number, wrong: Record<number, [choice: Choice, elapsedMs?: number]> = {}) {
   getTodayQuestions()
     .slice(0, count)
-    .forEach(({ questionId, answer: correct }, index) => answer(itemIdOf(index), { choice: wrong[questionId] ?? correct, elapsedMs: 25_000 }))
+    .forEach(({ questionId, answer: correct }, index) => {
+      const [choice, elapsedMs = 25_000] = wrong[questionId] ?? [correct]
+      answer(itemIdOf(index), { choice, elapsedMs })
+    })
 }
 
 export const studyHandlers: MockHandler[] = [
