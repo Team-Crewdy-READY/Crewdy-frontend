@@ -8,7 +8,9 @@ import { QuestionListPage } from './QuestionListPage'
 const realFetch = globalThis.fetch
 let wide = true
 beforeAll(() => {
-  window.matchMedia = () => ({ matches: wide, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList
+  // 넓으면 1024px, 좁으면 1023px인 화면으로 본다
+  window.matchMedia = (query: string) =>
+    ({ matches: (wide ? 1024 : 1023) >= Number(/^\(min-width: (\d+)px\)$/.exec(query)?.[1]), addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList
   // jsdom에 없을 때만 채운다
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true }
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false }
@@ -55,6 +57,8 @@ test('[FR-CNT-004] 줄을 누르면 목록은 남고 문제, 정답, 해설이 �
   fireEvent.click(await screen.findByRole('button', { name: 'FAKE-0001' }))
   const panel = within(await screen.findByRole('region', { name: 'FAKE-0001' }))
   expect(await panel.findByText('정답')).toBeTruthy()
+  // 넓으면 표 안이 아니라 오른쪽에 열린다
+  expect(screen.getByRole('region', { name: 'FAKE-0001' }).closest('table')).toBeNull()
   expect(panel.getByText(/동사 inspected를 꾸미므로/)).toBeTruthy()
   expect(panel.getByText(/푼 사람 12명/)).toBeTruthy()
   expect(codes()).toHaveLength(20)
