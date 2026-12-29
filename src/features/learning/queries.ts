@@ -27,9 +27,9 @@ export const usePlan = () => useQuery({ queryKey: planKey, queryFn: getPlan })
 
 export function useSubmitAnswer() {
   const queryClient = useQueryClient()
-  // 답을 내면 세트와 현황이 함께 바뀐다
+  // 답을 내면 세트, 현황, 계획이 함께 바뀐다
   const refresh = () =>
-    Promise.all([todayStudyKey, progressKey].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+    Promise.all([todayStudyKey, progressKey, planKey].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
   return useMutation({
     mutationFn: submitAnswer,
     onSuccess: refresh,
