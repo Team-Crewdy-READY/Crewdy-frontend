@@ -56,4 +56,13 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-primary;
   }
+  /* 휴대폰에서는 스크롤바만 숨긴다. 스크롤은 그대로 된다 (화면설계 6장) */
+  @media (width < 768px) {
+    * {
+      scrollbar-width: none;
+    }
+    *::-webkit-scrollbar {
+      display: none;
+    }
+  }
 }

@@ -12,10 +12,10 @@ beforeEach(() => {
 const hide = { status: 'HIDDEN', reasonCode: 'WRONG_ANSWER', reason: '보기 두 개가 정답이 됨' } as const
 const publish = { status: 'PUBLISHED', reason: '확인함' } as const
 
-test('[FR-CNT-004] 문제 목록은 최근 등록순이고 쪽을 넘기고 정답·해설이 없다', async () => {
+test('[FR-CNT-004] 문제 목록은 번호 순이고 쪽을 넘기고 정답·해설이 없다', async () => {
   const first = await getQuestions({})
   expect(first.items).toHaveLength(20)
-  expect(first.items[0]?.code).toBe('FAKE-0024')
+  expect(first.items[0]?.code).toBe('FAKE-0001')
   expect(first.hasNext).toBe(true)
   expect(await getQuestions({ page: 1 })).toMatchObject({ page: 1, hasNext: false, items: { length: 4 } })
   for (const item of first.items) {

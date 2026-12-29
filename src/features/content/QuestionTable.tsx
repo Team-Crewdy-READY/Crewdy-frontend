@@ -1,5 +1,5 @@
 /* oxlint-disable jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role -- 휴대폰에서 표를 카드로 바꾸면 display가 달라져 표의 역할이 사라지는 브라우저가 있다 */
-import { useRef, useState } from 'react'
+import { Fragment, useRef, useState, useSyncExternalStore } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { EmptyState } from '@/shared/ui/EmptyState'
 import { ErrorState } from '@/shared/ui/ErrorState'
@@ -26,6 +26,15 @@ const cell = 'px-3 py-2 wrap-break-word'
 /** 768px보다 좁으면 줄마다 카드로 보인다 (화면설계 3-8) */
 const card = 'max-md:rounded-xl max-md:border max-md:border-line'
 
+/** 이보다 좁으면 고른 문제를 누른 줄 바로 아래에 편다 */
+const wideQuery = '(min-width: 1024px)'
+function subscribeWide(onChange: () => void) {
+  const query = window.matchMedia(wideQuery)
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
+}
+const isWide = () => window.matchMedia(wideQuery).matches
+
 interface QuestionTableProps {
   filter: QuestionFilter
   onChange: (filter: QuestionFilter) => void
@@ -37,6 +46,7 @@ export function QuestionTable({ filter, onChange }: QuestionTableProps) {
   const [notice, setNotice] = useState('')
   const opener = useRef<HTMLButtonElement>(null)
   const firstFilter = useRef<HTMLSelectElement>(null)
+  const wide = useSyncExternalStore(subscribeWide, isWide)
   const page = filter.page ?? 0
   const rows = questions.data?.items ?? []
 
@@ -46,10 +56,12 @@ export function QuestionTable({ filter, onChange }: QuestionTableProps) {
     else firstFilter.current?.focus()
   }
 
+  const panel = selected && <QuestionPanel key={selected.questionId} question={selected} onClose={closePanel} onNotice={setNotice} />
+
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <output className={notice ? 'rounded-lg bg-selected p-3 text-small font-bold text-primary' : 'sr-only'}>{notice}</output>
-      <div className={selected ? 'grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : ''}>
+      <div className={selected && wide ? 'grid min-w-0 items-start gap-4 grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : ''}>
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap gap-4 rounded-xl border border-line bg-white p-4">
             {filters.map(({ key, label, options }) => (
@@ -110,18 +122,30 @@ export function QuestionTable({ filter, onChange }: QuestionTableProps) {
                     </td>
                   </tr>
                 )}
-                {rows.map((item) => (
-                  <QuestionRow
-                    key={item.questionId}
-                    item={item}
-                    active={selected?.questionId === item.questionId}
-                    onOpen={(button) => {
-                      opener.current = button
-                      setSelected(item)
-                      setNotice('')
-                    }}
-                  />
-                ))}
+                {rows.map((item) => {
+                  const active = selected?.questionId === item.questionId
+                  return (
+                    <Fragment key={item.questionId}>
+                      <QuestionRow
+                        item={item}
+                        active={active}
+                        onOpen={(button) => {
+                          opener.current = button
+                          setNotice('')
+                          if (active) closePanel()
+                          else setSelected(item)
+                        }}
+                      />
+                      {active && !wide && (
+                        <tr role="row" className="max-md:block">
+                          <td role="cell" colSpan={columns.length} className="min-w-0 max-md:block md:p-3">
+                            {panel}
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  )
+                })}
               </tbody>
             </table>
           </div>
@@ -142,7 +166,7 @@ export function QuestionTable({ filter, onChange }: QuestionTableProps) {
             </fieldset>
           )}
         </div>
-        {selected && <QuestionPanel key={selected.questionId} question={selected} onClose={closePanel} onNotice={setNotice} />}
+        {wide && panel}
       </div>
     </div>
   )

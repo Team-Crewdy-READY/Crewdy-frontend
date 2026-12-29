@@ -29,18 +29,19 @@ export function StatusDialog({ question: { questionId, code }, target, open, onC
   const action = hiding ? '숨기기' : '다시 공개'
   const text = reason.trim()
 
-  function submit() {
+  async function submit() {
     if (!text || (hiding && !reasonCode)) return
-    change.mutate(
-      { questionId, change: hiding ? { status: 'HIDDEN', reasonCode: reasonCode!, reason: text } : { status: 'PUBLISHED', reason: text } },
-      {
-        onSuccess: () => onClose(hiding ? '숨겼어요' : '다시 공개했어요'),
-        // 문제는 useChangeQuestionStatus가 다시 불러온다
-        onError: (error) => {
-          if (error instanceof ApiError && error.status === 409) onClose('다른 사람이 먼저 바꿨어요')
-        },
-      },
-    )
+    try {
+      // 거른 목록에서 문제가 빠지면 이 창도 사라진다. 그래도 결과를 알리도록 기다렸다가 부른다
+      await change.mutateAsync({
+        questionId,
+        change: hiding ? { status: 'HIDDEN', reasonCode: reasonCode!, reason: text } : { status: 'PUBLISHED', reason: text },
+      })
+      onClose(hiding ? '숨겼어요' : '다시 공개했어요')
+    } catch (error) {
+      // 문제는 useChangeQuestionStatus가 다시 불러온다
+      if (error instanceof ApiError && error.status === 409) onClose('다른 사람이 먼저 바꿨어요')
+    }
   }
 
   return (
