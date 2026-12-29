@@ -78,3 +78,54 @@ export interface AnswerRequest {
   choice: Choice
   elapsedMs: number | null
 }
+
+/** 정답, 해설, 해석, 유형, 전에 고른 답이 없다 (API명세서 4-1) */
+export interface ReviewItem {
+  reviewId: number
+  round: number
+  part: number
+  group: null
+  sentence: string
+  choices: Partial<Record<ChoiceKey, string>>
+  nextReviewDate: string
+}
+
+/** GET /api/reviews/today. items가 비고 restCount가 1 이상이면 오늘 복습을 마친 것이다 */
+export interface TodayReviews {
+  items: ReviewItem[]
+  restCount: number
+}
+
+export interface WordCard {
+  wordId: number
+  word: string
+  meaning: string
+  example: string | null
+  exampleMeaning: string | null
+}
+
+/** 답을 낸 뒤에만 온다 (API명세서 7-2) */
+export interface WordResult {
+  choice: ChoiceKey
+  correct: boolean
+  answer: ChoiceKey
+  wordId: number
+  meaning: string
+  example: string | null
+  exampleMeaning: string | null
+  nextReviewDate: string | null
+}
+
+/** result가 null이면 정답, 뜻, 예문이 어디에도 없다 */
+export interface WordItem {
+  itemId: number
+  word: string
+  choices: Record<ChoiceKey, string>
+  result: WordResult | null
+}
+
+/** POST /api/words/today */
+export interface WordTest {
+  date: string
+  items: WordItem[]
+}
