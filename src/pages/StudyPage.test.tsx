@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { StudyPage } from './StudyPage'
 
 const realFetch = globalThis.fetch
@@ -10,6 +10,11 @@ beforeEach(async () => {
   vi.resetModules()
   const { installMockServer } = await import('@/mocks/server')
   installMockServer(0)
+})
+beforeAll(() => {
+  // jsdom에 없을 때만 채운다
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true }
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false }
 })
 afterEach(() => {
   cleanup()
@@ -76,8 +81,31 @@ test('[FR-ETC-002·003] 모르겠어요는 원인 없이 틀림이고, 오류를
   expect(await screen.findByRole('heading', { name: '아쉬워요' })).toBeTruthy()
   expect(screen.getByText('모르겠어요 · 내가 고른 답')).toBeTruthy()
   press('문제 오류 알리기')
-  press('오타')
-  expect(screen.getByText('접수됐어요')).toBeTruthy()
+  const send = () => screen.getByRole<HTMLButtonElement>('button', { name: '알리기' })
+  expect(send().disabled).toBe(true)
+  // 취소하면 고른 이유를 남기지 않는다
+  fireEvent.click(screen.getByRole('radio', { name: '오타' }))
+  press('취소')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  press('문제 오류 알리기')
+  expect(send().disabled).toBe(true)
+  fireEvent.click(screen.getByRole('radio', { name: '오타' }))
+  fireEvent.click(send())
+  expect(document.activeElement?.textContent).toBe('접수됐어요')
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('[화면설계 3-3] 푸는 동안 나가도 낸 답이 남는다고 알린다', async () => {
+  open()
+  expect(await screen.findByText('나가도 낸 답은 남아요')).toBeTruthy()
+})
+
+test('[화면설계 3-3] 풀 문제가 없으면 나가기 안내도 없다', async () => {
+  const { startScenario } = await import('@/mocks/scenarios')
+  startScenario('empty')
+  open()
+  expect(await screen.findByText('오늘 풀 새 문제가 없어요')).toBeTruthy()
+  expect(screen.queryByText('나가도 낸 답은 남아요')).toBeNull()
 })
 
 test('[화면설계 3-3] 답이 전해지지 않으면 고른 답을 남기고 다시 보낸다', async () => {

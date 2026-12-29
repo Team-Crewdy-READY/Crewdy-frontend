@@ -119,6 +119,21 @@ test.each(['5', '995', '702', '칠백'])('[인수 조건 3] 목표 점수 %s 는
   expect(sent).toEqual([])
 })
 
+test('[인수 조건 3] 저장하기 전에도 칸을 떠나면 이유가 보이고, 고치면 사라진다', async () => {
+  await open()
+  const reason = () => screen.queryByText('10점부터 990점까지 5점 단위로 넣어 주세요.')
+  fireEvent.change(score(), { target: { value: '702' } })
+  expect(reason()).toBeNull()
+  fireEvent.blur(score())
+  expect(reason()).toBeTruthy()
+  fireEvent.change(score(), { target: { value: '700' } })
+  expect(reason()).toBeNull()
+  fireEvent.change(score(), { target: { value: '' } })
+  fireEvent.blur(score())
+  expect(reason()).toBeNull()
+  expect(sent).toEqual([])
+})
+
 test.each(['10', '990'])('[인수 조건 3] 목표 점수 %s 는 저장된다', async (value) => {
   await open()
   type(score(), value)

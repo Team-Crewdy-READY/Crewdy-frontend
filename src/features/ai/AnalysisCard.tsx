@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useId, useState } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 import { ErrorState } from '@/shared/ui/ErrorState'
+import { Icon } from '@/shared/ui/Icon'
 import { LoadingState } from '@/shared/ui/LoadingState'
 import { isWaiting, useAnalysis } from './queries'
 
@@ -35,7 +36,10 @@ export function AnalysisCard({ expectedDate, giveUpMessage, renderWrongAnswers }
         ) : !data ? (
           <ErrorState onRetry={() => refetch()} />
         ) : (
-          <output className="text-small text-muted">
+          <output className="flex items-center gap-2 text-small text-muted">
+            {data.status !== 'NONE' && !gaveUp && (
+              <span aria-hidden="true" className="size-4 shrink-0 rounded-full border-2 border-line border-t-primary motion-safe:animate-spin" />
+            )}
             {data.status === 'NONE' ? '아직 약한 유형을 찾는 중이에요' : gaveUp ? giveUpMessage : '분석하고 있어요'}
           </output>
         )}
@@ -74,6 +78,9 @@ export function AnalysisCard({ expectedDate, giveUpMessage, renderWrongAnswers }
         <>
           <Button variant="secondary" className="self-start" aria-expanded={open} aria-controls={answersId} onClick={() => setOpen(!open)}>
             틀린 문제 해설
+            <span className={open ? '-rotate-90' : 'rotate-90'}>
+              <Icon name="arrow" />
+            </span>
           </Button>
           <div id={answersId} hidden={!open}>
             {open && renderWrongAnswers(answerIds)}

@@ -39,6 +39,8 @@ export function SolvingFrame({ label, title, onExit, progress, children }: Solvi
             max={progress.total}
             className="block h-2 w-full appearance-none overflow-hidden rounded-full bg-selected [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-selected [&::-webkit-progress-value]:bg-primary"
           />
+          {/* 확인창을 띄우지 않으므로 나가기 전에 보이게 둔다 (화면설계 2-2) */}
+          {progress.total > 0 && <p className="pt-2 text-small text-muted">나가도 낸 답은 남아요</p>}
         </div>
       )}
       {children}

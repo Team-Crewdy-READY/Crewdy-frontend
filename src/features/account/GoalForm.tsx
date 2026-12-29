@@ -26,12 +26,20 @@ const dailyCounts = [
 
 const SCORE_ERROR = '10점부터 990점까지 5점 단위로 넣어 주세요.'
 const DATE_ERROR = '오늘이나 그 뒤의 날짜를 골라 주세요.'
+const isScore = (score: number) => score >= 10 && score <= 990 && score % 5 === 0
 
 export function GoalForm({ goal, today, dailyCountNote, pending, error, onSave }: GoalFormProps) {
   const formRef = useRef<HTMLFormElement>(null)
-  const [invalid, setInvalid] = useState<Record<string, string>>({})
+  const [invalid, setInvalid] = useState<Record<string, string | undefined>>({})
   const serverFields = error instanceof ApiError ? error.fields : []
   const errorOf = (name: string) => invalid[name] ?? serverFields.find((field) => field.name === name)?.message
+
+  /** 칸을 떠날 때 이유를 보이고, 맞게 고치면 바로 지운다 */
+  function checkScore(text: string, leaving: boolean) {
+    const value = text.trim()
+    const wrong = value !== '' && Number(value) !== goal?.targetScore && !isScore(Number(value))
+    if (wrong ? leaving : invalid.targetScore) setInvalid({ ...invalid, targetScore: wrong ? SCORE_ERROR : undefined })
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -47,7 +55,7 @@ export function GoalForm({ goal, today, dailyCountNote, pending, error, onSave }
     // 바꾼 칸만 보내고 바꾼 칸만 본다. 이미 지난 시험일이 남아 있어도 다른 칸을 고칠 수 있다.
     if (targetScore !== (goal?.targetScore ?? null)) {
       changes.targetScore = targetScore
-      if (targetScore !== null && !(targetScore >= 10 && targetScore <= 990 && targetScore % 5 === 0)) errors.targetScore = SCORE_ERROR
+      if (targetScore !== null && !isScore(targetScore)) errors.targetScore = SCORE_ERROR
     }
     if (examDate !== (goal?.examDate ?? null)) {
       changes.examDate = examDate
@@ -70,6 +78,9 @@ export function GoalForm({ goal, today, dailyCountNote, pending, error, onSave }
         autoComplete="off"
         defaultValue={goal?.targetScore ?? ''}
         error={errorOf('targetScore')}
+        reserveError
+        onBlur={(event) => checkScore(event.currentTarget.value, true)}
+        onChange={(event) => checkScore(event.currentTarget.value, false)}
       />
       <Input name="examDate" label="시험일 (선택)" type="date" min={today} defaultValue={goal?.examDate ?? ''} error={errorOf('examDate')} />
       <fieldset className="flex flex-col gap-2">

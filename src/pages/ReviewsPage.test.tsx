@@ -1,11 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import { getTodayReviews, submitReview } from '@/features/learning/api'
 import { ReviewsPage } from './ReviewsPage'
 
 const realFetch = globalThis.fetch
+beforeAll(() => {
+  // jsdom에 없을 때만 채운다
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true }
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false }
+})
 afterEach(() => {
   cleanup()
   globalThis.fetch = realFetch

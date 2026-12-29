@@ -3,9 +3,11 @@ import { useId, type ComponentProps } from 'react'
 interface InputProps extends ComponentProps<'input'> {
   label: string
   error?: string
+  /** 칸을 떠날 때 이유를 보이는 칸이면 자리를 비워 둔다. 아래가 밀리면 다음 칸을 누른 것이 빗나간다 */
+  reserveError?: boolean
 }
 
-export function Input({ label, error, id, className = '', ...props }: InputProps) {
+export function Input({ label, error, reserveError = false, id, className = '', ...props }: InputProps) {
   const generatedId = useId()
   const inputId = id ?? generatedId
   const errorId = `${inputId}-error`
@@ -21,8 +23,8 @@ export function Input({ label, error, id, className = '', ...props }: InputProps
         className={`min-h-touch rounded-lg border bg-white px-3 disabled:bg-disabled disabled:text-disabled-text ${error ? 'border-wrong' : 'border-field-line'}`}
         {...props}
       />
-      {error && (
-        <p id={errorId} className="text-small text-wrong">
+      {(error || reserveError) && (
+        <p id={errorId} className="min-h-[1lh] text-small text-wrong">
           {error}
         </p>
       )}
