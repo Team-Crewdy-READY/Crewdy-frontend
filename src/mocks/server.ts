@@ -3,10 +3,12 @@ import { accountHandlers } from './account'
 import type { MockHandler } from './handler'
 import { MockError } from './handler'
 import { planHandlers } from './plan'
+import { progressHandlers } from './progress'
+import { startScenario } from './scenarios'
 import { studyHandlers } from './study'
 
 /** 새 API의 가짜 응답은 도메인 파일에 만들고 여기에 더한다. */
-const handlers: MockHandler[] = [...accountHandlers, ...planHandlers, ...studyHandlers]
+const handlers: MockHandler[] = [...accountHandlers, ...planHandlers, ...progressHandlers, ...studyHandlers]
 
 const json = (status: number, body: unknown) => Response.json(body, { status })
 
@@ -15,8 +17,10 @@ const json = (status: number, body: unknown) => Response.json(body, { status })
  * M1에서 서버를 붙이면 mocks/ 폴더와 main.tsx의 호출을 지운다.
  * 주소 끝에 ?mock=loading 이나 ?mock=error 를 붙이면 불러오는 중과 오류 화면을 볼 수 있다.
  * &api=/api/me/plan 을 더하면 그 API만 그렇게 된다.
+ * ?state=l2 처럼 시작 상태를 고른다 (scenarios.ts). 앱 안에서 화면을 옮겨도 남는다.
  */
 export function installMockServer(delayMs = 200) {
+  startScenario(new URLSearchParams(location.search).get('state'))
   const realFetch = globalThis.fetch.bind(globalThis)
   globalThis.fetch = async (input, init) => {
     const { pathname, searchParams } = new URL(input instanceof Request ? input.url : input, location.origin)

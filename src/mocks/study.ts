@@ -4,15 +4,18 @@ import { MockError, type MockHandler } from './handler'
 import { questions, type MockQuestion } from './questions'
 
 /** 가상데이터 4장: L1의 오늘 세트, 푸는 순서 */
-const todayQuestionIds = [8, 13, 1, 19, 10, 16, 22, 4, 7, 14, 20, 11, 2, 17, 9, 23, 5, 15, 21, 3]
+export const L1_QUESTION_IDS = [8, 13, 1, 19, 10, 16, 22, 4, 7, 14, 20, 11, 2, 17, 9, 23, 5, 15, 21, 3]
 const NEXT_REVIEW_DATE = '2027-01-14'
 const RUSHED_MS = 10_000
 const MAX_ELAPSED_MS = 300_000
 
-const todayQuestions = todayQuestionIds.map((id) => questions.find((question) => question.questionId === id)!)
+/** 오늘 세트의 재료. scenarios.ts가 상태마다 바꾼다. stats는 유형마다 전에 푼 수와 맞힌 수다. */
+export const todaySet = { requestedCount: 20, questionIds: L1_QUESTION_IDS, stats: {} as Record<string, [solved: number, correct: number]> }
+
+const getTodayQuestions = () => todaySet.questionIds.map((id) => questions.find((question) => question.questionId === id)!)
 
 /** 새로고침하면 처음으로 돌아간다. */
-const results = new Map<number, AnswerResult>()
+export const results = new Map<number, AnswerResult>()
 
 const itemIdOf = (index: number) => me.accountId * 1000 + index + 1
 
@@ -23,6 +26,7 @@ function causeOf(question: MockQuestion, choice: Choice, elapsedMs: number | nul
 }
 
 function openToday(): StudySet {
+  const todayQuestions = getTodayQuestions()
   const items = todayQuestions.map(
     ({ sentence, choices }, index): StudyItem => ({
       itemId: itemIdOf(index),
@@ -34,17 +38,19 @@ function openToday(): StudySet {
       result: results.get(itemIdOf(index)) ?? null,
     }),
   )
-  const typeReasons = [...new Set(questions.map((question) => question.type))].map(
-    (type): TypeReason => ({
+  const typeReasons = [...new Set(todayQuestions.map((question) => question.type))].map((type): TypeReason => {
+    const [solved, correct] = todaySet.stats[type] ?? [0, 0]
+    return {
       part: 5,
       type,
-      solved: 0,
-      correct: 0,
+      solved,
+      correct,
       picked: todayQuestions.filter((question) => question.type === type).length,
-      reason: 'LESS_SOLVED',
-    }),
-  )
-  return { date: me.today, requestedCount: todayQuestions.length, pickedBy: 'RULE', typeReasons, items }
+      // 5문제 이상 풀었고 70%보다 낮다 (기획안 5-3)
+      reason: solved >= 5 && correct / solved < 0.7 ? 'LOW_ACCURACY' : 'LESS_SOLVED',
+    }
+  })
+  return { date: me.today, requestedCount: todaySet.requestedCount, pickedBy: 'RULE', typeReasons, items }
 }
 
 function answer(itemId: number, body: Omit<AnswerRequest, 'itemId'> | undefined): AnswerResult {
@@ -53,7 +59,7 @@ function answer(itemId: number, body: Omit<AnswerRequest, 'itemId'> | undefined)
   if (!choice || !['A', 'B', 'C', 'D', 'DONT_KNOW'].includes(choice)) {
     throw new MockError(400, 'INVALID_INPUT', '입력한 내용을 확인해 주세요.', [{ name: 'choice', message: '보기를 골라 주세요.' }])
   }
-  const question = todayQuestions[itemId - itemIdOf(0)]
+  const question = getTodayQuestions()[itemId - itemIdOf(0)]
   if (!question) throw new MockError(404, 'NOT_FOUND', '찾을 수 없어요.')
 
   const saved = results.get(itemId)
@@ -80,6 +86,13 @@ function answer(itemId: number, body: Omit<AnswerRequest, 'itemId'> | undefined)
   }
   results.set(itemId, result)
   return result
+}
+
+/** 앞의 count문제를 푼 상태로 만든다. wrong에 없는 문제는 맞힌다. */
+export function solve(count: number, wrong: Record<number, Choice> = {}) {
+  getTodayQuestions()
+    .slice(0, count)
+    .forEach(({ questionId, answer: correct }, index) => answer(itemIdOf(index), { choice: wrong[questionId] ?? correct, elapsedMs: 25_000 }))
 }
 
 export const studyHandlers: MockHandler[] = [

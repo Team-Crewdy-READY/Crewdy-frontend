@@ -48,6 +48,13 @@ export interface StudySet {
   items: StudyItem[]
 }
 
+/** GET /api/me/progress (API명세서 5장). 화면에서 쓰는 칸만 적는다. 나머지는 내 학습 현황에서 더한다 */
+export interface Progress {
+  types: { part: number; type: string; solved: number }[]
+  /** 정답률을 보이는 데 필요한 푼 수 */
+  minSolved: number
+}
+
 export interface AnswerRequest {
   itemId: number
   choice: Choice
