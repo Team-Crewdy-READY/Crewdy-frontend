@@ -20,7 +20,7 @@ export function GoalSummary({ goal, today, onEdit }: GoalSummaryProps) {
   ].filter(Boolean)
   return (
     <div className="flex items-center justify-between gap-4">
-      <p className="text-small">{parts.join(' · ') || '목표를 정하면 시험까지 남은 날을 보여 드려요'}</p>
+      <p className="text-small text-muted">{parts.join(' · ') || '목표를 정하면 시험까지 남은 날을 보여 드려요'}</p>
       <Button variant="secondary" className="shrink-0" onClick={onEdit}>
         {parts.length > 0 ? '바꾸기' : '목표 정하기'}
       </Button>

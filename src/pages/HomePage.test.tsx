@@ -1,20 +1,25 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { routes } from '@/app/routes'
 import { me } from '@/mocks/account'
 import { installMockServer } from '@/mocks/server'
 
 const realFetch = globalThis.fetch
 let failing: string | null
+/** 단어를 다 푼 상태는 가짜 데이터에 없어 여기서 만든다 */
+let wordsDone: boolean
 let called: string[]
 beforeEach(() => {
   failing = null
+  wordsDone = false
   called = []
 })
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
+  sessionStorage.clear()
   globalThis.fetch = realFetch
   history.replaceState(null, '', '/')
 })
@@ -26,7 +31,10 @@ function open(state: string) {
   globalThis.fetch = async (input, init) => {
     called.push(String(input))
     if (input === failing) throw new TypeError('offline')
-    return mockFetch(input, init)
+    const response = await mockFetch(input, init)
+    if (!wordsDone || input !== '/api/words/today') return response
+    const { items } = await response.json()
+    return Response.json({ items: items.map((item: object) => ({ ...item, result: { correct: true } })) })
   }
   const router = createMemoryRouter(routes, { initialEntries: ['/'] })
   render(
@@ -45,7 +53,7 @@ test('[인수 조건 10] 풀기 전이면 [오늘의 학습 시작]과 문제가
   await router.navigate('/')
   expect(await screen.findByText('이연습님, 오늘은 20문제예요')).toBeTruthy()
   expect(screen.getByText('시험까지 46일 · 목표 700점')).toBeTruthy()
-  expect(screen.getByText('새 문제 0/20')).toBeTruthy()
+  expect(screen.getByRole('region', { name: '오늘의 학습' }).textContent).toContain('새 문제 0/20')
   expect(screen.getByText('12문제 중 5개 정답이라 3문제 넣었어요').parentElement?.textContent).toContain('전치사 (약한 유형)')
   expect(screen.getByText('9문제 중 4개 정답이라 3문제 넣었어요').parentElement?.textContent).toContain('접속사 (더 확인해 볼 유형)')
   expect(screen.getByText('적게 푼 유형 5개에서 14문제')).toBeTruthy()
@@ -59,6 +67,7 @@ test('[인수 조건 11] 12문제를 풀고 나갔으면 [이어 풀기]와 남�
 })
 
 test('[인수 조건 12] 모두 풀었으면 완료와 맞힌 수가 보이고 오늘 결과로 간다', async () => {
+  wordsDone = true
   const router = open('done')
   expect(await screen.findByText('오늘의 학습 완료')).toBeTruthy()
   expect(screen.getByText('20문제 중 13문제 맞혔어요')).toBeTruthy()
@@ -117,4 +126,55 @@ test.each([
   open('l2')
   me.goal = { targetScore: 700, examDate, dailyCount: null }
   expect(await screen.findByText(text)).toBeTruthy()
+})
+
+test.each([
+  ['l2done', '오늘 복습 다시 풀기', '/reviews'],
+  ['done', '어휘 뜻 고르기', '/words'],
+])('[화면설계 3-2] %s 이면 큰 버튼이 [%s]다', async (state, name, path) => {
+  const router = open(state)
+  fireEvent.click(await button(name))
+  expect(router.state.location.pathname).toBe(path)
+})
+
+test('[인수 조건 10, 18] 이번 주 목표와 복습·어휘·개념 자료 줄이 보이고 개념 자료는 누를 수 없다', async () => {
+  open('lesson')
+  expect(await screen.findByRole('heading', { name: '이번 주 목표 24% 달성' })).toBeTruthy()
+  expect(screen.getByText('34/140문제')).toBeTruthy()
+  expect(await screen.findByText('이번 주 2일 학습 · 집중할 유형: 전치사')).toBeTruthy()
+  expect((await screen.findByRole('link', { name: /오늘 복습 5문제/ })).textContent).toContain('나머지 14개는 다음에 나와요')
+  expect(await screen.findByRole('link', { name: '어휘 뜻 고르기 10개' })).toBeTruthy()
+  expect((await screen.findByText('개념 자료 · 시간 전치사')).closest('a, button')).toBeNull()
+})
+
+test('[화면설계 3-2] 복습과 개념 자료가 없으면 줄을 숨기고, 단어를 다 풀었으면 완료로 보인다', async () => {
+  wordsDone = true
+  open('done')
+  expect(await screen.findByText('오늘 어휘 완료')).toBeTruthy()
+  expect(await screen.findByText('20/100문제')).toBeTruthy()
+  expect(screen.queryByText(/오늘 복습|개념 자료/)).toBeNull()
+})
+
+test.each([
+  ['/api/me/plan', '이번 주 목표를 불러오지 못했어요', '34/140문제'],
+  ['/api/reviews/today', '오늘 복습을 불러오지 못했어요', /오늘 복습 5문제/],
+])('[인수 조건 17] %s 만 실패하면 그 칸만 [다시 시도]가 보인다', async (path, message, content) => {
+  failing = path
+  open('l2')
+  expect(await screen.findByText(message)).toBeTruthy()
+  expect(await button('오늘의 학습 시작')).toBeTruthy()
+  failing = null
+  fireEvent.click(await button('다시 시도'))
+  expect(await screen.findByText(content)).toBeTruthy()
+})
+
+test('[인수 조건 16] 23:50에 홈을 열면 종료 알림이 보이고, 다 푼 사람에게는 보이지 않는다', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime('2027-01-13T23:50:00+09:00')
+  open('solving')
+  expect(await button('종료 알림 닫기')).toBeTruthy()
+  cleanup()
+  open('done')
+  await screen.findByText('오늘의 학습 완료')
+  expect(screen.queryByText(/종료돼요/)).toBeNull()
 })
