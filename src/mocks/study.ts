@@ -1,23 +1,29 @@
 import type { AnswerRequest, AnswerResult, Choice, StudyItem, StudySet, TypeReason } from '@/features/learning/types'
-import { me } from './account'
+import { dayFromToday, me } from './account'
 import { MockError, type MockHandler } from './handler'
 import { questions, type MockQuestion } from './questions'
 
 /** 가상데이터 4장: L1의 오늘 세트, 푸는 순서 */
 export const L1_QUESTION_IDS = [8, 13, 1, 19, 10, 16, 22, 4, 7, 14, 20, 11, 2, 17, 9, 23, 5, 15, 21, 3]
-const NEXT_REVIEW_DATE = '2027-01-14'
 const RUSHED_MS = 10_000
 const MAX_ELAPSED_MS = 300_000
 
 /** 오늘 세트의 재료. scenarios.ts가 상태마다 바꾼다. stats는 유형마다 전에 푼 수와 맞힌 수다. */
-export const todaySet = { requestedCount: 20, questionIds: L1_QUESTION_IDS, stats: {} as Record<string, [solved: number, correct: number]> }
+export const todaySet = {
+  requestedCount: 20,
+  questionIds: L1_QUESTION_IDS,
+  stats: {} as Record<string, [solved: number, correct: number]>,
+  /** 있으면 자정이 지난 것이다. 새 답을 받지 않고 이것을 불러 다음 날로 넘긴다 */
+  openNextDay: null as (() => void) | null,
+}
 
 const getTodayQuestions = () => todaySet.questionIds.map((id) => questions.find((question) => question.questionId === id)!)
 
 /** 새로고침하면 처음으로 돌아간다. */
 export const results = new Map<number, AnswerResult>()
 
-const itemIdOf = (index: number) => me.accountId * 1000 + index + 1
+/** 01-14의 세트는 100을 더해 어제의 번호와 겹치지 않게 한다 (가상데이터 6-6) */
+const itemIdOf = (index: number) => me.accountId * 1000 + (me.today === '2027-01-13' ? 0 : 100) + index + 1
 
 function causeOf(question: MockQuestion, choice: Choice, elapsedMs: number | null) {
   if (choice === 'DONT_KNOW' || choice === question.answer) return null
@@ -89,12 +95,17 @@ function answer(itemId: number, body: Omit<AnswerRequest, 'itemId'> | undefined)
     throw new MockError(409, 'ALREADY_ANSWERED', '이미 답을 낸 문제예요.')
   }
 
+  if (todaySet.openNextDay) {
+    todaySet.openNextDay()
+    throw new MockError(409, 'SET_CLOSED', '날짜가 바뀌었어요. 오늘의 학습을 새로 열어 주세요.')
+  }
+
   const graded = grade(question, choice, body?.elapsedMs ?? null)
   const result: AnswerResult = {
     ...graded,
     answerId: me.accountId * 100_000 + question.questionId,
     cause: causeOf(question, choice, graded.elapsedMs),
-    nextReviewDate: graded.correct ? null : NEXT_REVIEW_DATE,
+    nextReviewDate: graded.correct ? null : dayFromToday(1),
   }
   results.set(itemId, result)
   return result

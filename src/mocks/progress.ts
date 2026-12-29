@@ -3,11 +3,15 @@ import { me } from './account'
 import type { MockHandler } from './handler'
 import { getHistory } from './history'
 import { questions } from './questions'
+import { reviewResults } from './reviews'
 import { results, todaySet } from './study'
+import { wordResults } from './words'
 
 const MIN_SOLVED = 5
 const WEAK_MIN_SOLVED = 10
 const REQUIRED_FIRST_ANSWERS = 20
+/** shortcut: 단어의 푼 시간을 따로 저장하지 않아 가상데이터 1장의 6초로 센다. M1은 서버가 저장한 시간을 쓴다 */
+const SECONDS_PER_WORD = 6
 /** 유형 목록의 순서 (기획안 5-3) */
 const TYPES = [...new Set(questions.map(({ type }) => type))]
 const GROUPS = [
@@ -18,12 +22,16 @@ const GROUPS = [
 ]
 const CAUSES: Cause[] = ['TRAP', 'UNKNOWN', 'RUSHED', 'VOCA', 'GRAMMAR', 'CONCEPT']
 
+type Count = Pick<TypeProgress, 'solved' | 'correct'>
+
 const accuracyOf = (solved: number, correct: number) => (solved < MIN_SOLVED ? null : Math.round((correct / solved) * 100))
-const isLow = ({ solved, correct }: { solved: number; correct: number }) => correct * 100 < 70 * solved
+/** 정답률이 낮은 것부터, 같으면 많이 푼 것부터. 정렬이 같은 값의 순서를 지키므로 마지막은 유형 목록의 순서다 */
+export const byLowest = (a: Count, b: Count) => a.correct / a.solved - b.correct / b.solved || b.solved - a.solved
+const isLow = ({ solved, correct }: Count) => correct * 100 < 70 * solved
 const sum = (numbers: number[]) => numbers.reduce((total, number) => total + number, 0)
 
-function getTypes(): TypeProgress[] {
-  const today = [...results.values()]
+/** 오늘 전의 값이 필요하면 빈 배열을 넣는다 */
+export function getTypes(today = [...results.values()]): TypeProgress[] {
   const { lastWeekStats } = getHistory()
   const counts = TYPES.map((type) => {
     // shortcut: 최근 20개로 자르지 않는다. 20개를 넘는 유형은 L2의 시제뿐이고 오늘 세트에 없다. 자유 학습을 더할 때 자른다
@@ -31,10 +39,9 @@ function getTypes(): TypeProgress[] {
     const answers = today.filter((result) => result.type === type)
     return { type, solved: solved + answers.length, correct: correct + answers.filter((result) => result.correct).length }
   })
-  // 정렬은 같은 값의 순서를 지키므로 마지막 동점은 유형 목록의 순서다
   const weakTypes = counts
     .filter((count) => count.solved >= WEAK_MIN_SOLVED && isLow(count))
-    .sort((a, b) => a.correct / a.solved - b.correct / b.solved || b.solved - a.solved)
+    .sort(byLowest)
     .slice(0, 2)
     .map(({ type }) => type)
 
@@ -61,7 +68,7 @@ function getProgress(): Progress {
   const { firstAnswers, level, causes, week, studyDates } = getHistory()
   const today = [...results.values()]
   const correctToday = today.filter(({ correct }) => correct).length
-  const secondsToday = Math.round(sum(today.map(({ elapsedMs }) => elapsedMs ?? 0)) / 1000)
+  const secondsToday = Math.round(sum([...today, ...reviewResults.values()].map(({ elapsedMs }) => elapsedMs ?? 0)) / 1000) + wordResults.size * SECONDS_PER_WORD
   const types = getTypes()
   return {
     types,
@@ -83,12 +90,11 @@ function getProgress(): Progress {
     correctThisWeek: week.correct + correctToday,
     wrongThisWeek: week.wrong + today.length - correctToday,
     excludedThisWeek: week.excluded,
-    // shortcut: 오늘 푼 복습과 어휘는 더하지 않는다. 답을 내는 가짜 API가 생기면 잇는다 (#68, #71)
-    reviewedThisWeek: week.reviewed,
-    wordsThisWeek: week.words,
+    reviewedThisWeek: week.reviewed + reviewResults.size,
+    wordsThisWeek: week.words + wordResults.size,
     studySecondsToday: secondsToday,
     studySecondsThisWeek: week.seconds + secondsToday,
-    studyDates: today.length ? [...studyDates, me.today] : studyDates,
+    studyDates: today.length || reviewResults.size || wordResults.size ? [...studyDates, me.today] : studyDates,
     estimatedScore: { status: 'NOT_READY', missing: ['LC', 'PART6', 'PART7'], lc: null, rc: null, total: null },
   }
 }

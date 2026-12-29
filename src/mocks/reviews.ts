@@ -1,6 +1,7 @@
 import type { AnswerResult, ReviewAnswerRequest, ReviewItem, TodayReviews } from '@/features/learning/types'
-import { me } from './account'
+import { dayFromToday, me } from './account'
 import { MockError, type MockHandler } from './handler'
+import { getHistory } from './history'
 import { questions } from './questions'
 import { checkChoice, grade } from './study'
 
@@ -11,45 +12,50 @@ interface MockReview {
   bodyOf: number
   round: number
   nextReviewDate: string
-  /** 오늘(01-13) 맞혔을 때의 다음 복습일. 1일 단계는 3일 뒤, 3일 단계는 7일 뒤다 (기획안 5-5) */
-  dateIfCorrect: string
+  /** 맞히면 며칠 뒤에 다시 나오나. 1일 단계는 3, 3일 단계는 7이다 (기획안 5-5) */
+  daysIfCorrect: 3 | 7
 }
 
-/** 가상데이터 6-3: L2의 오늘 복습 다섯 개. L1은 틀린 문제의 복습일이 내일이라 없다 */
+/** 가상데이터 6-3: 오늘 복습. L1은 틀린 문제의 복습일이 내일이라 없다 */
 const L2_REVIEWS: MockReview[] = [
-  { questionId: 130, bodyOf: 5, round: 1, nextReviewDate: '2027-01-09', dateIfCorrect: '2027-01-16' },
-  { questionId: 131, bodyOf: 7, round: 1, nextReviewDate: '2027-01-09', dateIfCorrect: '2027-01-16' },
-  { questionId: 135, bodyOf: 8, round: 1, nextReviewDate: '2027-01-09', dateIfCorrect: '2027-01-16' },
-  { questionId: 139, bodyOf: 9, round: 1, nextReviewDate: '2027-01-09', dateIfCorrect: '2027-01-16' },
-  { questionId: 103, bodyOf: 3, round: 2, nextReviewDate: '2027-01-11', dateIfCorrect: '2027-01-20' },
+  { questionId: 130, bodyOf: 5, round: 1, nextReviewDate: '2027-01-09', daysIfCorrect: 3 },
+  { questionId: 131, bodyOf: 7, round: 1, nextReviewDate: '2027-01-09', daysIfCorrect: 3 },
+  { questionId: 135, bodyOf: 8, round: 1, nextReviewDate: '2027-01-09', daysIfCorrect: 3 },
+  { questionId: 139, bodyOf: 9, round: 1, nextReviewDate: '2027-01-09', daysIfCorrect: 3 },
+  { questionId: 103, bodyOf: 3, round: 2, nextReviewDate: '2027-01-11', daysIfCorrect: 7 },
 ]
-const L2_REST_COUNT = 14
-const DATE_IF_WRONG = '2027-01-14'
+const L3_REVIEWS: MockReview[] = [
+  { questionId: 117, bodyOf: 1, round: 2, nextReviewDate: '2027-01-13', daysIfCorrect: 3 },
+  { questionId: 125, bodyOf: 11, round: 1, nextReviewDate: '2027-01-13', daysIfCorrect: 3 },
+  { questionId: 127, bodyOf: 17, round: 1, nextReviewDate: '2027-01-13', daysIfCorrect: 3 },
+  { questionId: 134, bodyOf: 23, round: 1, nextReviewDate: '2027-01-13', daysIfCorrect: 3 },
+  { questionId: 136, bodyOf: 3, round: 1, nextReviewDate: '2027-01-13', daysIfCorrect: 3 },
+]
 
 /** 새로고침하면 처음으로 돌아간다. */
 export const reviewResults = new Map<number, AnswerResult>()
 
-const isL2 = () => me.accountId === 2
+const REVIEWS: Record<number, MockReview[]> = { 1: [], 2: L2_REVIEWS, 3: L3_REVIEWS }
 
 const reviewIdOf = (questionId: number) => me.accountId * 10_000 + questionId
 const bodyOfReview = ({ bodyOf }: MockReview) => questions.find((question) => question.questionId === bodyOf)!
 
 /** 답을 낸 복습은 빠지고 restCount는 그대로다 (API명세서 4-1) */
 function getToday(): TodayReviews {
-  const items = (isL2() ? L2_REVIEWS : [])
+  const items = REVIEWS[me.accountId]!
     .filter(({ questionId }) => !reviewResults.has(reviewIdOf(questionId)))
     .map((review): ReviewItem => {
       const { sentence, choices } = bodyOfReview(review)
       const { questionId, round, nextReviewDate } = review
       return { reviewId: reviewIdOf(questionId), round, part: 5, group: null, sentence, choices, nextReviewDate }
     })
-  return { items, restCount: isL2() ? L2_REST_COUNT : 0 }
+  return { items, restCount: getHistory().restReviews }
 }
 
 function answer(reviewId: number, body: Omit<ReviewAnswerRequest, 'reviewId'> | undefined): AnswerResult {
   // 값 → 있는지 → 지금 상태의 순서로 본다 (API명세서 1-6)
   const choice = checkChoice(body?.choice)
-  const review = isL2() ? L2_REVIEWS.find(({ questionId }) => reviewIdOf(questionId) === reviewId) : undefined
+  const review = REVIEWS[me.accountId]!.find(({ questionId }) => reviewIdOf(questionId) === reviewId)
   if (!review) throw new MockError(404, 'NOT_FOUND', '찾을 수 없어요.')
   if (body?.round !== review.round) throw new MockError(409, 'REVIEW_ROUND_MISMATCH', '복습 목록이 바뀌었어요.')
 
@@ -64,7 +70,7 @@ function answer(reviewId: number, body: Omit<ReviewAnswerRequest, 'reviewId'> | 
     ...graded,
     answerId: me.accountId * 100_000 + review.questionId,
     cause: null,
-    nextReviewDate: graded.correct ? review.dateIfCorrect : DATE_IF_WRONG,
+    nextReviewDate: dayFromToday(graded.correct ? review.daysIfCorrect : 1),
   }
   reviewResults.set(reviewId, result)
   return result

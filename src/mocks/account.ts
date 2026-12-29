@@ -13,6 +13,8 @@ export const me: Me = {
   demo: false,
 }
 
+export const dayFromToday = (days: number) => new Date(Date.parse(me.today) + days * 86_400_000).toISOString().slice(0, 10)
+
 function saveGoal(changes: Partial<Goal>): Me {
   const { targetScore, examDate, dailyCount } = changes
   const fields: FieldError[] = []
