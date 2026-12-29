@@ -47,6 +47,7 @@ function setL2NextDay() {
   setHistory(L2_NEXT_DAY)
   me.today = '2027-01-14'
   results.clear()
+  reviewResults.clear()
   wordResults.clear()
 }
 function finishL2() {

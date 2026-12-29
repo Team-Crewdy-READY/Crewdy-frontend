@@ -146,6 +146,16 @@ test('[검증시나리오 4장] 자정이 지나면 저장된 답은 처음 결�
   expect((await openTodayStudy()).date).toBe('2027-01-13')
 })
 
+test('자정 전에 푼 복습은 01-14의 학습 시간과 학습한 날에 들어가지 않는다', async () => {
+  startScenario('closed')
+  await solveReviews()
+  await expect(submitAnswer({ itemId: 2007, choice: 'A', elapsedMs: 9_000 })).rejects.toMatchObject({ code: 'SET_CLOSED' })
+  const progress = await getProgress()
+  expect(progress.studySecondsToday).toBe(0)
+  expect(progress.studyDates).not.toContain('2027-01-14')
+  expect((await getTodayReviews()).items).toHaveLength(5)
+})
+
 test('01-14에 틀린 문제의 다음 복습일은 01-15다', async () => {
   startScenario('nextday')
   const [first] = (await openTodayStudy()).items
