@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/shared/api/client'
-import { getPlan, getProgress, openTodayStudy, submitAnswer } from './api'
+import { getPlan, getProgress, getTodayLessons, openTodayStudy, submitAnswer } from './api'
 
 export const todayStudyKey = ['study', 'today'] as const
 
@@ -13,6 +13,10 @@ export const useProgress = (enabled = true) => useQuery({ queryKey: progressKey,
 export const planKey = ['plan'] as const
 
 export const usePlan = () => useQuery({ queryKey: planKey, queryFn: getPlan })
+
+export const todayLessonsKey = ['lessons', 'today'] as const
+
+export const useTodayLessons = () => useQuery({ queryKey: todayLessonsKey, queryFn: getTodayLessons })
 
 export function useSubmitAnswer() {
   const queryClient = useQueryClient()

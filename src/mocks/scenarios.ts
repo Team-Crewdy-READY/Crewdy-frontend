@@ -1,6 +1,7 @@
 import type { Me } from '@/features/account/types'
 import type { Choice } from '@/features/learning/types'
 import { me } from './account'
+import { analysisMock, resetAnalysis, SAMPLE_LESSON } from './analysis'
 import { resetContent, stock, stopPermission } from './content'
 import { L1_QUESTION_IDS, results, solve, todaySet } from './study'
 
@@ -12,8 +13,10 @@ const L2_STATS = {
 } satisfies typeof todaySet.stats
 /** 가상데이터 6-1: L1이 틀리는 답. 나머지는 모두 맞힌다 */
 const L1_WRONG: Record<number, [Choice, number?]> = { 2: ['D', 8_000], 3: ['C'], 9: ['DONT_KNOW'], 11: ['D'], 14: ['A'], 16: ['A'], 22: ['B'] }
+/** L2가 약한 두 유형에서 하나씩 틀린다. 나머지는 모두 맞힌다 */
+const L2_WRONG: Record<number, [Choice, number?]> = { 14: ['A'], 16: ['A'] }
 
-const L1: Partial<Me> = { accountId: 1, name: '김토익', goal: null }
+const L1: Partial<Me> = { accountId: 1, name: '김토익', aiConsent: true, goal: null }
 const SKIPPED = { targetScore: null, examDate: null, dailyCount: null }
 
 function setL1(goal: Me['goal']) {
@@ -21,8 +24,12 @@ function setL1(goal: Me['goal']) {
   Object.assign(todaySet, { requestedCount: 20, questionIds: L1_QUESTION_IDS, stats: {} })
 }
 function setL2(changes: Partial<typeof todaySet> = {}) {
-  Object.assign(me, { accountId: 2, name: '이연습', goal: { ...SKIPPED, targetScore: 700, examDate: '2027-02-28' } })
+  Object.assign(me, { accountId: 2, name: '이연습', aiConsent: true, goal: { ...SKIPPED, targetScore: 700, examDate: '2027-02-28' } })
   Object.assign(todaySet, { requestedCount: 20, questionIds: L2_QUESTION_IDS, stats: L2_STATS }, changes)
+}
+function finishL2() {
+  setL2()
+  solve(20, L2_WRONG)
 }
 
 /** 주소의 ?state= 로 고르는 시작 상태 (화면설계 3-2) */
@@ -37,9 +44,28 @@ const scenarios: Record<string, () => void> = {
     setL2()
     solve(12)
   },
-  noweak: () => setL2({ stats: { ...L2_STATS, 전치사: [12, 10], 접속사: [9, 8] } }),
+  noweak: () => {
+    setL2({ stats: { ...L2_STATS, 전치사: [12, 10], 접속사: [9, 8] } })
+    analysisMock.kind = 'NO_LOW_TYPE'
+  },
   short: () => setL2({ questionIds: L2_QUESTION_IDS.slice(0, 15) }),
   empty: () => setL2({ questionIds: [] }),
+  // 분석 칸과 개념 자료 (화면설계 3-2, 3-4)
+  l2done: finishL2,
+  pending: () => {
+    finishL2()
+    analysisMock.pendingLeft = Infinity
+  },
+  fallback: () => {
+    finishL2()
+    me.aiConsent = false
+    // AI를 부르지 않으므로 기다리지 않는다 (D04)
+    Object.assign(analysisMock, { kind: 'RULE', pendingLeft: 0 })
+  },
+  lesson: () => {
+    setL2()
+    analysisMock.lessons = [SAMPLE_LESSON]
+  },
   // 콘텐츠 관리 (화면설계 3-8)
   rights: () => stopPermission(24),
   fewlearners: () => {
@@ -51,6 +77,7 @@ const scenarios: Record<string, () => void> = {
 export function startScenario(name: string | null) {
   results.clear()
   resetContent()
+  resetAnalysis()
   setL1(null)
   scenarios[name ?? '']?.()
 }
