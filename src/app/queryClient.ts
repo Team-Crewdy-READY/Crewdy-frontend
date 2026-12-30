@@ -27,19 +27,19 @@ export function createQueryClient(router: Pick<ReturnType<typeof createMemoryRou
   }
 
   const queryClient = new QueryClient({
-    queryCache: new QueryCache({
-      onError,
-      onSuccess: (data, { queryKey }) => {
-        if (queryKey[0] !== meKey[0]) return
-        const now = (data as Me).accountId
-        // 다른 탭에서 로그인한 사람이 바뀌어도 앞사람의 것을 지운다. 열린 화면은 AppRoot가 새로 연다
-        if (accountId !== null && accountId !== now) removeAllBut(meKey[0])
-        accountId = now
-      },
-    }),
+    queryCache: new QueryCache({ onError }),
     mutationCache: new MutationCache({ onError }),
     // 다시 시도는 화면의 버튼으로 한다. 자동으로 되풀이하면 오류가 늦게 보인다.
     defaultOptions: { queries: { retry: false } },
+  })
+  // onSuccess가 아니라 subscribe로 본다. 목표를 저장할 때처럼 setQueryData로 바뀐 것도 지나간다
+  queryClient.getQueryCache().subscribe(({ type, query }) => {
+    if (type !== 'updated' || query.queryKey[0] !== meKey[0]) return
+    const now = (query.state.data as Me | undefined)?.accountId
+    if (now === undefined || now === accountId) return
+    // 다른 탭에서 로그인한 사람이 바뀌어도 앞사람의 것을 지운다. 열린 화면은 AppRoot가 새로 연다
+    if (accountId !== null) removeAllBut(meKey[0])
+    accountId = now
   })
   // 로그인 화면에 오래 있어도 고르던 답이 남는다
   queryClient.setQueryDefaults(draftKey, { gcTime: Infinity })

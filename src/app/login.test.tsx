@@ -218,6 +218,17 @@ test('[#168 보안] 다른 탭에서 계정이 바뀌면 401이 없어도 앞사
   expect(queryClient.getQueryData(['draft'])).toBeUndefined()
 })
 
+test('[#168 보안] 계정이 바뀐 채 목표를 저장해도 앞사람의 것을 지운다', async () => {
+  const { queryClient } = open('/goal')
+  await screen.findByRole('heading', { name: '목표 설정' })
+  queryClient.setQueryData(['progress'], '앞사람의 현황')
+  const loggedIn = intercept
+  intercept = (path) => (path === '/api/me/goal' ? Response.json({ ...me, accountId: 2 }) : path === '/api/me/progress' ? reply(500, 'INTERNAL_ERROR') : loggedIn(path))
+  await press('저장하기')
+  await vi.waitFor(() => expect(sent.some(({ path }) => path === '/api/me/goal')).toBe(true))
+  await vi.waitFor(() => expect(queryClient.getQueryData(['progress'])).toBeUndefined())
+})
+
 test('[API명세서 1-6] 다른 계정이면 앞사람의 조회 결과와 고르던 답을 지우고 첫 화면으로 간다', async () => {
   const { router, queryClient } = open('/study')
   await expireWhileSolving()
