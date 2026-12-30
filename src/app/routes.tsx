@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router'
 import { QuestionListPage } from '@/pages/admin/QuestionListPage'
 import { GoalPage } from '@/pages/GoalPage'
 import { HomePage } from '@/pages/HomePage'
+import { LoginPage } from '@/pages/LoginPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { ProgressPage } from '@/pages/ProgressPage'
 import { ReviewsPage } from '@/pages/ReviewsPage'
@@ -14,7 +15,7 @@ import { LearnerLayout } from './LearnerLayout'
 import { RouteError } from './RouteError'
 
 /** M0의 화면만 있다 (화면설계 1장). */
-export const routes: RouteObject[] = [
+const screens: RouteObject[] = [
   {
     element: <AppRoot />,
     errorElement: <RouteError />,
@@ -40,4 +41,14 @@ export const routes: RouteObject[] = [
       { element: <AdminLayout />, children: [{ path: '/admin/questions', element: <QuestionListPage /> }] },
     ],
   },
+]
+
+/** 로그인 화면은 GET /api/me를 먼저 부르는 AppRoot의 밖에 둔다. 안에 두면 401이 되풀이된다 */
+export const routes: RouteObject[] = [
+  {
+    element: <LearnerLayout />,
+    errorElement: <RouteError />,
+    children: [{ path: '/login', element: <LoginPage routes={screens} /> }],
+  },
+  ...screens,
 ]

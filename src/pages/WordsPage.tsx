@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useResumedQuestion } from '@/features/learning/draft'
 import { useSubmitWord, useTodayStudy, useTodayWords, useWords } from '@/features/learning/queries'
 import type { ChoiceKey } from '@/features/learning/types'
 import { WordExample } from '@/features/learning/WordExample'
@@ -21,7 +22,9 @@ export function WordsPage() {
   const test = useTodayWords(study.isSuccess)
   const words = useWords()
   const submitWord = useSubmitWord()
-  const [screen, setScreen] = useState<'cards' | 'quiz' | 'result'>('cards')
+  const resumed = useResumedQuestion()
+  // 풀던 중에 로그인이 끝났으면 단어가 온 뒤 이어서 연다
+  const [screen, setScreen] = useState<'cards' | 'quiz' | 'result'>(resumed?.startsWith('word-') ? 'quiz' : 'cards')
   const [cardIndex, setCardIndex] = useState(0)
   // 채점하면 목록이 새로 와서 "안 푼 첫 단어"가 바뀐다. 다음 단어를 누를 때까지 풀던 단어에 머문다
   const [currentId, setCurrentId] = useState<number | null>(null)
@@ -34,7 +37,7 @@ export function WordsPage() {
   const items = test.data?.items ?? []
   const done = items.filter(({ result }) => result).length
 
-  async function submit(itemId: number, choice: ChoiceKey, elapsedMs: number) {
+  async function submit(itemId: number, choice: ChoiceKey, elapsedMs: number | null) {
     setCurrentId(itemId)
     try {
       return await submitWord.mutateAsync({ itemId, choice, elapsedMs })
@@ -49,13 +52,15 @@ export function WordsPage() {
   }
 
   const item = items.find(({ itemId }) => itemId === currentId) ?? items.find(({ result }) => !result)
-  if (screen === 'quiz' && item) {
+  if (screen === 'quiz' && test.data && item) {
     const nextItem = items.find(({ itemId, result }) => !result && itemId !== item.itemId)
     return (
       <SolvingFrame label="어휘" title="뜻 고르기" progress={{ done, total: items.length }} onExit={() => setScreen('cards')}>
         <WordQuiz
           key={item.itemId}
           word={item}
+          questionKey={`word-${item.itemId}`}
+          date={test.data.date}
           last={!nextItem}
           onSubmit={(choice, elapsedMs) => submit(item.itemId, choice, elapsedMs)}
           onNext={() => (nextItem ? setCurrentId(nextItem.itemId) : setScreen('result'))}

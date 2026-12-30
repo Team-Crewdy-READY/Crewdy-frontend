@@ -2,21 +2,26 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { Icon } from '@/shared/ui/Icon'
 import { ChoiceList } from './ChoiceList'
+import { useChoice } from './draft'
 import { toMonthDay, useElapsedMs } from './solving'
 import type { ChoiceKey, WordItem, WordResult } from './types'
 import { WordExample } from './WordExample'
 
 interface WordQuizProps {
   word: Pick<WordItem, 'word' | 'choices'>
+  /** 고르던 답을 되살릴 때 같은 문제인지 보는 값. 예: study-31 */
+  questionKey: string
+  /** 이 문제를 받은 날 (서버가 준 날짜) */
+  date: string
   /** 마지막 단어면 다음이 결과다 */
   last: boolean
-  onSubmit: (choice: ChoiceKey, elapsedMs: number) => Promise<WordResult>
+  onSubmit: (choice: ChoiceKey, elapsedMs: number | null) => Promise<WordResult>
   onNext: () => void
 }
 
 /** 단어 하나의 뜻을 고른다. 단어가 바뀌면 부르는 쪽이 key를 바꿔 새로 연다. */
-export function WordQuiz({ word, last, onSubmit, onNext }: WordQuizProps) {
-  const [choice, setChoice] = useState<ChoiceKey | null>(null)
+export function WordQuiz({ word, questionKey, date, last, onSubmit, onNext }: WordQuizProps) {
+  const { choice, setChoice, restored, forget } = useChoice<ChoiceKey>(questionKey, date)
   const [status, setStatus] = useState<'idle' | 'sending' | 'failed'>('idle')
   const [result, setResult] = useState<WordResult | null>(null)
   const getElapsedMs = useElapsedMs()
@@ -35,7 +40,8 @@ export function WordQuiz({ word, last, onSubmit, onNext }: WordQuizProps) {
     if (!choice) return
     setStatus('sending')
     try {
-      setResult(await onSubmit(choice, getElapsedMs()))
+      setResult(await onSubmit(choice, restored ? null : getElapsedMs()))
+      forget()
     } catch {
       setStatus('failed')
     }

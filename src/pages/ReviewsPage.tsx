@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useResumedQuestion } from '@/features/learning/draft'
 import { QuestionPlayer } from '@/features/learning/QuestionPlayer'
 import { useSubmitReview, useTodayReviews, useTodayStudy } from '@/features/learning/queries'
 import type { Choice, ReviewItem } from '@/features/learning/types'
@@ -12,6 +13,8 @@ import { Icon } from '@/shared/ui/Icon'
 import { LoadingState } from '@/shared/ui/LoadingState'
 import { SolvingFrame } from '@/shared/ui/SolvingFrame'
 
+const keyOf = ({ reviewId, round }: ReviewItem) => `review-${reviewId}-${round}`
+
 const card = 'rounded-2xl border border-line bg-white'
 
 export function ReviewsPage() {
@@ -20,10 +23,19 @@ export function ReviewsPage() {
   const reviews = useTodayReviews(study.isSuccess)
   const submitReview = useSubmitReview()
   // 낸 문제는 목록에서 빠지므로 시작할 때의 목록을 들고 푼다
-  const [solving, setSolving] = useState<{ items: ReviewItem[]; index: number; done: number } | null>(null)
+  const [solving, setSolving] = useState<{ items: ReviewItem[]; date: string; index: number; done: number } | null>(null)
   const [finished, setFinished] = useState(false)
   const [listChanged, setListChanged] = useState(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
+
+  // 풀던 중에 로그인이 끝났으면 목록이 온 뒤 그 문제를 다시 연다
+  const resumed = useResumedQuestion()
+  const [resuming, setResuming] = useState(resumed !== null)
+  if (resuming && study.data && reviews.data) {
+    const { items } = reviews.data
+    setResuming(false)
+    if (items[0] && keyOf(items[0]) === resumed) setSolving({ items, date: study.data.date, index: 0, done: 0 })
+  }
 
   const isSolving = solving !== null
   useEffect(() => {
@@ -48,7 +60,7 @@ export function ReviewsPage() {
 
   const item = solving?.items[solving.index]
   if (solving && item) {
-    const { items, index, done } = solving
+    const { items, date, index, done } = solving
     const isLast = index + 1 === items.length
     return (
       <SolvingFrame label="오답 복습" title="오늘 복습" onExit={() => setSolving(null)} progress={{ done, total: items.length }}>
@@ -57,11 +69,13 @@ export function ReviewsPage() {
           key={item.reviewId}
           review
           question={item}
+          questionKey={keyOf(item)}
+          date={date}
           number={index + 1}
           onSubmit={(choice, elapsedMs) => submit(item, choice, elapsedMs)}
           onNext={() => {
             setFinished(isLast)
-            setSolving(isLast ? null : { items, index: index + 1, done })
+            setSolving(isLast ? null : { items, date, index: index + 1, done })
           }}
         />
       </SolvingFrame>
@@ -79,6 +93,7 @@ export function ReviewsPage() {
     }
     if (!study.data || !reviews.data) return <div className={card}><LoadingState /></div>
 
+    const { date } = study.data
     const { items, restCount } = reviews.data
     const rest = restCount > 0 && <p className="text-small text-muted">나머지 {restCount}개는 다음에 나와요</p>
     const home = <Button onClick={() => navigate('/')}>홈으로</Button>
@@ -101,7 +116,7 @@ export function ReviewsPage() {
             className="w-full py-4"
             onClick={() => {
               setListChanged(false)
-              setSolving({ items, index: 0, done: 0 })
+              setSolving({ items, date, index: 0, done: 0 })
             }}
           >
             오늘 복습 다시 풀기 <Icon name="arrow" />

@@ -19,6 +19,9 @@ export class ApiError extends Error {
   }
 }
 
+/** 로그인하지 않았거나 세션이 끝났다. 비밀번호가 틀린 401(LOGIN_FAILED)은 아니다 */
+export const isLoggedOut = (error: unknown) => error instanceof ApiError && error.code === 'UNAUTHENTICATED'
+
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH'
 
 /** 파일 등록처럼 오래 걸리는 요청은 request의 마지막 값으로 늘린다 */
@@ -54,7 +57,7 @@ function parse(text: string) {
   }
 }
 
-/** features/<도메인>/api.ts에서만 부른다. 연결이 끊겨도 스스로 다시 보내지 않는다. 401 처리는 두 번째 PR에서 더한다 (Crewdy-toeic-docs#168). */
+/** features/<도메인>/api.ts에서만 부른다. 연결이 끊겨도 스스로 다시 보내지 않는다. 로그인이 끝난 401은 app/queryClient.ts가 받는다. */
 export async function request<T>(method: Method, path: string, body?: unknown, timeoutMs = TIMEOUT_MS): Promise<T> {
   let { response, text } = await send(method, path, body, timeoutMs)
   if (response.status === 403 && parse(text)?.code === 'CSRF_INVALID') {
