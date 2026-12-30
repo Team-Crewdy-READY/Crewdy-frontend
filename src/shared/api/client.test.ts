@@ -54,6 +54,26 @@ test('[API명세서 1-6] CSRF_INVALID면 GET /api/me로 쿠키를 새로 받고 
   expect(fetchMock.mock.calls[2]?.[1]?.body).toBe('{"dailyCount":10}')
 })
 
+test('[API명세서 1-6] 쿠키가 아직 없으면 받은 뒤 다시 보낸다', async () => {
+  document.cookie = 'XSRF-TOKEN=; max-age=0'
+  fetchMock.mockResolvedValueOnce(csrfInvalid()).mockImplementation(async () => {
+    document.cookie = 'XSRF-TOKEN=new'
+    return reply(200, {})
+  })
+  await request('POST', '/api/study/today')
+  expect(calls()).toEqual([
+    ['POST', '/api/study/today', null],
+    ['GET', '/api/me', null],
+    ['POST', '/api/study/today', 'new'],
+  ])
+})
+
+test('쿠키를 새로 받다가 끊기면 쓰기를 다시 보내지 않는다', async () => {
+  fetchMock.mockResolvedValueOnce(csrfInvalid()).mockRejectedValue(new TypeError('Failed to fetch'))
+  expect(await failure(request('POST', '/api/study/today'))).toMatchObject({ status: 0, code: '-' })
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+})
+
 test('다시 보내도 CSRF_INVALID면 멈추고 알린다', async () => {
   fetchMock.mockImplementation(async (path) => (path === '/api/me' ? reply(200, {}) : csrfInvalid()))
   expect(await failure(request('POST', '/api/study/today'))).toMatchObject({ status: 403, code: 'CSRF_INVALID' })

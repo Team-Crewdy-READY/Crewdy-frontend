@@ -86,3 +86,7 @@ jobs:
         run: |
           pnpm build:mock --outDir "$RUNNER_TEMP/dist-mock"
           bash .github/scripts/bundle-secret-check.sh "$RUNNER_TEMP/dist-mock"
+          # 위의 검사가 가짜 데이터를 정말 찾아내는지도 본다
+          for f in questions wordList; do
+            grep -rqFf "$RUNNER_TEMP/$f.txt" "$RUNNER_TEMP/dist-mock" || { echo "::error::가짜 데이터 빌드에서 $f.ts를 찾지 못함 — 검사를 고쳐야 한다"; exit 1; }
+          done
