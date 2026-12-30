@@ -10,6 +10,5 @@
 ## 이 레포에서
 
 - 이슈는 docs 레포에 있다. PR 본문 첫 줄은 `Refs team-study-READY/Crewdy-toeic-docs#번호`(일부)나 `Closes …#번호`(끝냄)다.
-- 문서와 코드가 다르면 문서가 기준이다. 명세가 바뀌면 docs 레포에 PR을 열고 그 주소를 본문에 적는다.
-- 이 레포는 공개다. 협력 학원의 자료, 비밀값, 개인정보를 넣지 않는다 (D-010).
+- 명세가 바뀌면 docs 레포에 PR을 열고 그 주소를 본문에 적는다.
 - 올리기 전에 `pnpm lint && pnpm typecheck && pnpm test && pnpm build`를 돌린다.
