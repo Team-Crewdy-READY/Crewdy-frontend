@@ -4,6 +4,7 @@ import { QuestionPlayer } from '@/features/learning/QuestionPlayer'
 import { useSubmitReview, useTodayReviews, useTodayStudy } from '@/features/learning/queries'
 import type { Choice, ReviewItem } from '@/features/learning/types'
 import { ApiError } from '@/shared/api/client'
+import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { EmptyState } from '@/shared/ui/EmptyState'
 import { ErrorState } from '@/shared/ui/ErrorState'
@@ -92,7 +93,7 @@ export function ReviewsPage() {
                 </span>
                 오늘 복습
               </h2>
-              <span className="shrink-0 rounded-full bg-selected px-3 py-1 text-small font-bold text-primary tabular-nums">{items.length}개</span>
+              <Badge>{items.length}개</Badge>
             </div>
             {rest}
           </div>

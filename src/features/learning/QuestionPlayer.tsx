@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { Icon } from '@/shared/ui/Icon'
 import { ChoiceList } from './ChoiceList'
@@ -57,7 +58,7 @@ export function QuestionPlayer({ question, number, review = false, onSubmit, onN
     <section aria-label={`문제 ${number}`} className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-4">
       <div className="flex items-center justify-between text-small font-bold text-primary">
         <span>문제 {String(number).padStart(2, '0')}</span>
-        <span className="rounded-full bg-selected px-3 py-1">PART {question.part}</span>
+        <Badge>PART {question.part}</Badge>
       </div>
       <h2 ref={sentenceRef} tabIndex={-1} lang="en" className="font-bold wrap-break-word outline-none">
         {question.sentence}

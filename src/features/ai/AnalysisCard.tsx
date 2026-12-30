@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useState } from 'react'
+import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 import { ErrorState } from '@/shared/ui/ErrorState'
@@ -54,10 +55,10 @@ export function AnalysisCard({ expectedDate, giveUpMessage, renderWrongAnswers }
     <Card
       title={`${month}월 ${day}일 학습 분석`}
       badge={
-        <span className="flex gap-1 text-small">
-          <span className="rounded-lg bg-selected px-2 py-1 font-bold text-primary-hover">{byAi ? 'AI 분석' : '기본 분석'}</span>
+        <span className="flex gap-1">
+          <Badge>{byAi ? 'AI 분석' : '기본 분석'}</Badge>
           {/* M0의 문장은 미리 써 둔 것이다 */}
-          <span className="rounded-lg bg-background px-2 py-1 text-muted">예시</span>
+          <Badge tone="plain">예시</Badge>
         </span>
       }
     >

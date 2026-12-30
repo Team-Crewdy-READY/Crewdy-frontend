@@ -5,6 +5,7 @@ import type { ChoiceKey } from '@/features/learning/types'
 import { WordExample } from '@/features/learning/WordExample'
 import { WordQuiz } from '@/features/learning/WordQuiz'
 import { ApiError } from '@/shared/api/client'
+import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { EmptyState } from '@/shared/ui/EmptyState'
 import { ErrorState } from '@/shared/ui/ErrorState'
@@ -172,9 +173,9 @@ export function WordsPage() {
           어휘
         </h1>
         {items.length > 0 && word && (
-          <span className="rounded-full bg-selected px-3 py-1 text-small font-bold text-primary tabular-nums">
+          <Badge>
             {cardIndex + 1} / {cards.length}
-          </span>
+          </Badge>
         )}
       </div>
       {content()}
