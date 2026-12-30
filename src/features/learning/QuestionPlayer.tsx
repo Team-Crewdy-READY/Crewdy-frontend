@@ -13,8 +13,8 @@ interface QuestionPlayerProps {
   question: Pick<StudyItem, 'part' | 'sentence' | 'choices'>
   /** 고르던 답을 되살릴 때 같은 문제인지 보는 값. 예: study-31 */
   questionKey: string
-  /** 이 문제를 받은 날 (서버가 준 날짜) */
-  date: string
+  /** 이 문제를 낼 수 있는 날 (서버가 준 날짜). 날이 바뀌어도 낼 수 있으면 null */
+  date: string | null
   /** 세트에서 몇 번째 문제인지 */
   number: number
   /** 오답 복습이면 맞혀도 다음 복습일이나 복습을 마친 것을 보인다 */

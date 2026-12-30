@@ -11,7 +11,7 @@ interface WordQuizProps {
   word: Pick<WordItem, 'word' | 'choices'>
   /** 고르던 답을 되살릴 때 같은 문제인지 보는 값. 예: study-31 */
   questionKey: string
-  /** 이 문제를 받은 날 (서버가 준 날짜) */
+  /** 이 단어를 낼 수 있는 날 (서버가 준 날짜) */
   date: string
   /** 마지막 단어면 다음이 결과다 */
   last: boolean

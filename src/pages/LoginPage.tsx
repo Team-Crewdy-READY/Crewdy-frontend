@@ -2,16 +2,16 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import type { RouteObject } from 'react-router'
 import { matchRoutes, useLocation, useNavigate } from 'react-router'
-import { meKey, useCheckLogin } from '@/features/account/queries'
+import { useCheckLogin } from '@/features/account/queries'
 import type { Role } from '@/features/account/types'
-import { draftKey, dropOldDraft } from '@/features/learning/draft'
+import { dropOldDraft } from '@/features/learning/draft'
 import { isLoggedOut } from '@/shared/api/client'
 import { Button } from '@/shared/ui/Button'
 
 /** 로그인이 끝났을 때 보던 화면과 계정. 주소창에는 넣지 않는다 */
 export interface LoginState {
   from: string
-  /** 누구였는지 모르면 null */
+  /** 누구였는지 모르면 null. 새로고침하거나 주소로 바로 열었을 때다 */
   accountId: number | null
 }
 
@@ -46,15 +46,9 @@ export function LoginPage({ routes }: { routes: RouteObject[] }) {
     setMessage(null)
     try {
       const me = await checkLogin()
-      if (!before || before.accountId !== me.accountId) {
-        // 앞사람의 기록이 보이지 않게 모두 지운다
-        queryClient.clear()
-        navigate(firstPath[me.role], { replace: true })
-        return
-      }
-      // 고르던 답만 남기고 새로 불러온다. 오래된 세트에 답을 되살리지 않는다
-      queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== meKey[0] && queryKey[0] !== draftKey[0] })
-      const path = canSee(routes, before.from, me.role) ? before.from : firstPath[me.role]
+      // 앞사람의 조회 결과와 고르던 답은 app/queryClient.ts가 지웠다. 앞사람이 보던 화면으로도 보내지 않는다
+      const otherAccount = before?.accountId != null && before.accountId !== me.accountId
+      const path = before && !otherAccount && canSee(routes, before.from, me.role) ? before.from : firstPath[me.role]
       if (dropOldDraft(queryClient, me.today)) setNextPath(path)
       else navigate(path, { replace: true })
     } catch (error) {

@@ -43,7 +43,8 @@ afterEach(() => {
 })
 
 function open(path: string, state?: unknown) {
-  const router = createMemoryRouter(routes, { initialEntries: [{ pathname: path, state }] })
+  const [pathname, search] = path.split('?')
+  const router = createMemoryRouter(routes, { initialEntries: ['/goal', { pathname, search: search ? `?${search}` : '', state }] })
   const navigate = vi.spyOn(router, 'navigate')
   const queryClient = createQueryClient(router)
   // 개발할 때처럼 StrictMode로 연다. effect가 두 번 돌아도 답이 남아야 한다
@@ -90,14 +91,20 @@ test('[API명세서 1-6] 여러 요청이 함께 401이어도 로그인 화면�
   expect(router.state.location.pathname).toBe('/login')
 })
 
-test('[API명세서 1-6] 처음부터 로그인하지 않았으면 로그인 화면이 보이고, 로그인하면 첫 화면으로 간다', async () => {
+test('[API명세서 1-6] 처음부터 로그인하지 않았으면 로그인 화면이 보이고, 로그인하면 열려던 화면으로 간다', async () => {
   logOut()
-  const { router } = open('/progress')
+  const alerts = vi.fn()
+  const observer = new MutationObserver(() => screen.queryByRole('alert') && alerts())
+  observer.observe(document.body, { childList: true, subtree: true })
+  const { router } = open('/progress?tab=1')
   await loginScreen()
+  observer.disconnect()
+  expect(alerts).not.toHaveBeenCalled()
   expect(router.state.location.search).toBe('')
   logInAs()
   await press('다시 시도')
-  expect(await screen.findByRole('heading', { name: '홈' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: '내 학습 현황' })).toBeTruthy()
+  expect(router.state.location.search).toBe('?tab=1')
 })
 
 test('[API명세서 1-6] 오늘의 학습: 같은 계정이면 고르던 답이 남고, 저절로 보내지 않으며, 시간은 null이다', async () => {
@@ -141,6 +148,74 @@ test('[FR-LRN-002] 로그인이 끝난 것이 아니라 스스로 나갔으면 �
   await screen.findByRole('heading', { name: '홈' })
   await act(() => router.navigate('/study'))
   expect(await checked()).toBe(-1)
+})
+
+test('[FR-LRN-002] 답을 고르고 나간 뒤 다른 화면에서 로그인이 끝나도 되살리지 않는다', async () => {
+  const { router, queryClient } = open('/study')
+  await pick(1)
+  await press(/나가기/)
+  await screen.findByRole('heading', { name: '홈' })
+  logOut()
+  await act(() => queryClient.invalidateQueries())
+  await loginScreen()
+  logInAs()
+  await press('다시 시도')
+  await screen.findByRole('heading', { name: '홈' })
+  await act(() => router.navigate('/study'))
+  expect(await checked()).toBe(-1)
+})
+
+test('[API명세서 1-6] 답을 고르던 중 다른 조회가 401이어도 고르던 답이 남는다', async () => {
+  const { queryClient } = open('/study')
+  await pick(2)
+  logOut()
+  await act(() => queryClient.invalidateQueries())
+  await loginScreen()
+  logInAs()
+  await press('다시 시도')
+  expect(await checked()).toBe(2)
+})
+
+test('[#168] 채점한 뒤에 로그인이 끝났으면 남은 답이 없어, 날짜가 바뀌어도 알리지 않는다', async () => {
+  const { queryClient } = open('/study')
+  await pick(1)
+  await press(/^정답 확인/)
+  await screen.findByRole('button', { name: /^다음 문제/ })
+  logOut()
+  await act(() => queryClient.invalidateQueries())
+  await loginScreen()
+  logInAs({ today: '2027-01-14' })
+  await press('다시 시도')
+  expect(await screen.findByRole('heading', { name: '문제 풀이' })).toBeTruthy()
+})
+
+test('[#168 보안] 로그인이 끝난 뒤 뒤로 가기를 눌러도 앞사람의 조회 결과가 보이지 않는다', async () => {
+  const { router, queryClient } = open('/progress')
+  await screen.findByRole('heading', { name: '내 학습 현황' })
+  logOut()
+  await act(() => queryClient.invalidateQueries())
+  await loginScreen()
+  expect(queryClient.getQueryData(['me'])).toBeUndefined()
+  expect(queryClient.getQueryData(['progress'])).toBeUndefined()
+
+  // 뒤로 간 화면은 서버가 답하기 전까지 아무것도 보이지 않는다
+  await act(() => router.navigate(-1))
+  expect(screen.queryByRole('heading', { name: '목표 설정' })).toBeNull()
+  await loginScreen()
+  expect(router.state.location.state).toEqual({ from: '/goal', accountId: 1 })
+})
+
+test('[#168 보안] 다른 탭에서 계정이 바뀌면 401이 없어도 앞사람의 것을 지우고 화면을 새로 연다', async () => {
+  const { queryClient } = open('/study')
+  await pick(1)
+  logInAs({ accountId: 2 })
+  const loggedIn = intercept
+  intercept = (path) => loggedIn(path) ?? reply(500, 'INTERNAL_ERROR')
+  await act(() => queryClient.invalidateQueries({ queryKey: ['me'] }))
+  // 새 사람의 세트를 받지 못했다. 앞사람의 문제와 답이 남아 있으면 안 된다
+  expect(await screen.findByRole('button', { name: '다시 시도' })).toBeTruthy()
+  expect(screen.queryAllByRole('radio')).toEqual([])
+  expect(queryClient.getQueryData(['draft'])).toBeUndefined()
 })
 
 test('[API명세서 1-6] 다른 계정이면 앞사람의 조회 결과와 고르던 답을 지우고 첫 화면으로 간다', async () => {
@@ -215,23 +290,29 @@ const reviewItem = (reviewId: number, round: number) => ({
 })
 
 test.each([
-  ['같은 회차면 풀던 문제와 고르던 답이 돌아온다', 1, true],
-  ['회차가 바뀌었으면 목록을 보인다', 2, false],
-])('[API명세서 1-6] 오답 복습: %s', async (_, round, resumed) => {
-  const list = (now: number) => Response.json({ items: [reviewItem(7, now), reviewItem(8, 1)], restCount: 0 })
+  ['같은 회차면 풀던 문제와 고르던 답이 돌아온다', 1, true, '2027-01-13'],
+  ['자정이 지나도 같은 문제면 돌아온다 (4-2)', 1, true, '2027-01-14'],
+  ['회차가 바뀌었으면 목록을 보이고 알린다', 2, false, '2027-01-13'],
+])('[API명세서 1-6] 오답 복습: %s', async (_, round, resumed, today) => {
+  const list = (now: number) => Response.json({ items: now === 0 ? [reviewItem(8, 1), reviewItem(7, 1)] : [reviewItem(7, now), reviewItem(8, 1)], restCount: 0 })
   const loggedIn = intercept
   intercept = (path) => (path === '/api/reviews/today' ? list(1) : loggedIn(path))
   open('/reviews')
   await press(/오늘 복습 다시 풀기/)
   await expireWhileSolving()
-  intercept = (path) => (path === '/api/reviews/today' ? list(round) : loggedIn(path))
+  logInAs({ today })
+  const loggedInAgain = intercept
+  // 순서가 바뀌어 와도 풀던 문제부터 연다
+  intercept = (path) => (path === '/api/reviews/today' ? list(resumed ? 0 : round) : loggedInAgain(path))
   await press('다시 시도')
   if (!resumed) {
+    expect(await screen.findByText(/복습 목록을 새로 불러왔어요/)).toBeTruthy()
     await press(/오늘 복습 다시 풀기/)
     expect(await checked()).toBe(-1)
     return
   }
   expect(await checked()).toBe(1)
+  expect(screen.getByRole('heading', { name: /가짜 문장 7/ })).toBeTruthy()
   await press(/^정답 확인/)
   await vi.waitFor(() => expect(answerOf(/answer$/)).toEqual({ round: 1, choice: 'B', elapsedMs: null }))
 })
@@ -250,6 +331,12 @@ test.each([
   const { router } = open('/login', { from, accountId: 1 })
   await press('다시 시도')
   await vi.waitFor(() => expect(router.state.location.pathname).toBe(to))
+})
+
+test('[API명세서 1-6] 모르는 code의 401도 로그인 화면으로 보낸다', async () => {
+  intercept = () => new Response('', { status: 401 })
+  open('/progress')
+  expect(await loginScreen()).toBeTruthy()
 })
 
 test('[#188 U5] 목표를 정하지 않은 학습자의 첫 화면은 목표 설정이다', async () => {

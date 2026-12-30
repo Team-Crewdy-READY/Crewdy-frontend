@@ -19,8 +19,8 @@ export class ApiError extends Error {
   }
 }
 
-/** 로그인하지 않았거나 세션이 끝났다. 비밀번호가 틀린 401(LOGIN_FAILED)은 아니다 */
-export const isLoggedOut = (error: unknown) => error instanceof ApiError && error.code === 'UNAUTHENTICATED'
+/** 로그인하지 않았거나 세션이 끝났다. 비밀번호가 틀린 LOGIN_FAILED는 아니다. 모르는 code의 401은 상태로 본다 (API명세서 1-6) */
+export const isLoggedOut = (error: unknown) => error instanceof ApiError && error.status === 401 && error.code !== 'LOGIN_FAILED'
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH'
 

@@ -23,18 +23,20 @@ export function ReviewsPage() {
   const reviews = useTodayReviews(study.isSuccess)
   const submitReview = useSubmitReview()
   // 낸 문제는 목록에서 빠지므로 시작할 때의 목록을 들고 푼다
-  const [solving, setSolving] = useState<{ items: ReviewItem[]; date: string; index: number; done: number } | null>(null)
+  const [solving, setSolving] = useState<{ items: ReviewItem[]; index: number; done: number } | null>(null)
   const [finished, setFinished] = useState(false)
   const [listChanged, setListChanged] = useState(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
 
   // 풀던 중에 로그인이 끝났으면 목록이 온 뒤 그 문제를 다시 연다
   const resumed = useResumedQuestion()
-  const [resuming, setResuming] = useState(resumed !== null)
-  if (resuming && study.data && reviews.data) {
+  const [resuming, setResuming] = useState(resumed?.startsWith('review-') ?? false)
+  if (resuming && reviews.data) {
     const { items } = reviews.data
+    const first = items.find((one) => keyOf(one) === resumed)
     setResuming(false)
-    if (items[0] && keyOf(items[0]) === resumed) setSolving({ items, date: study.data.date, index: 0, done: 0 })
+    if (first) setSolving({ items: [first, ...items.filter((one) => one !== first)], index: 0, done: 0 })
+    else setListChanged(true)
   }
 
   const isSolving = solving !== null
@@ -60,7 +62,7 @@ export function ReviewsPage() {
 
   const item = solving?.items[solving.index]
   if (solving && item) {
-    const { items, date, index, done } = solving
+    const { items, index, done } = solving
     const isLast = index + 1 === items.length
     return (
       <SolvingFrame label="오답 복습" title="오늘 복습" onExit={() => setSolving(null)} progress={{ done, total: items.length }}>
@@ -70,12 +72,13 @@ export function ReviewsPage() {
           review
           question={item}
           questionKey={keyOf(item)}
-          date={date}
+          // 복습은 자정을 넘겨 내도 받는다 (API명세서 4-2)
+          date={null}
           number={index + 1}
           onSubmit={(choice, elapsedMs) => submit(item, choice, elapsedMs)}
           onNext={() => {
             setFinished(isLast)
-            setSolving(isLast ? null : { items, date, index: index + 1, done })
+            setSolving(isLast ? null : { items, index: index + 1, done })
           }}
         />
       </SolvingFrame>
@@ -93,7 +96,6 @@ export function ReviewsPage() {
     }
     if (!study.data || !reviews.data) return <div className={card}><LoadingState /></div>
 
-    const { date } = study.data
     const { items, restCount } = reviews.data
     const rest = restCount > 0 && <p className="text-small text-muted">나머지 {restCount}개는 다음에 나와요</p>
     const home = <Button onClick={() => navigate('/')}>홈으로</Button>
@@ -116,7 +118,7 @@ export function ReviewsPage() {
             className="w-full py-4"
             onClick={() => {
               setListChanged(false)
-              setSolving({ items, date, index: 0, done: 0 })
+              setSolving({ items, index: 0, done: 0 })
             }}
           >
             오늘 복습 다시 풀기 <Icon name="arrow" />
