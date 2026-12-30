@@ -282,6 +282,37 @@ test('[#168] 같은 날이어도 그 문제가 세트에서 빠졌으면 다른 
   expect(await checked()).toBe(-1)
 })
 
+test('[#168] 풀던 마지막 문제를 다른 곳에서 이미 풀었으면 답을 지우고 결과로 간다', async () => {
+  const { router, queryClient } = open('/study')
+  await expireWhileSolving()
+  logInAs()
+  const set = await (await globalThis.fetch('/api/study/today', { method: 'POST' })).json()
+  const answered = { ...set, items: set.items.map((item: object) => ({ ...item, excluded: false, result: { answerId: 1, choice: 'A', correct: true, answer: 'A', type: '시제', cause: null } })) }
+  const answer = intercept
+  intercept = (path) => (path === '/api/study/today' ? Response.json(answered) : answer(path))
+  await press('다시 시도')
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/study/result'))
+  expect(queryClient.getQueryData(['draft'])).toBeUndefined()
+})
+
+test('[API명세서 3-2] 고르지 않고 스스로 나간 뒤 로그인이 끝났으면 다시 연 문제의 시간을 잰다', async () => {
+  const { router, queryClient } = open('/study')
+  await screen.findAllByRole('radio')
+  await press(/나가기/)
+  await screen.findByRole('heading', { name: '홈' })
+  logOut()
+  await act(() => queryClient.invalidateQueries())
+  await loginScreen()
+  logInAs()
+  await press('다시 시도')
+  await screen.findByRole('heading', { name: '홈' })
+  await act(() => router.navigate('/study'))
+  await pick(1)
+  await press(/^정답 확인/)
+  await screen.findByRole('button', { name: /^다음 문제/ })
+  expect(answerOf(/answer$/)).toEqual({ choice: 'B', elapsedMs: expect.any(Number) })
+})
+
 test('[API명세서 1-6] 어휘: 풀던 단어와 고르던 답이 돌아온다', async () => {
   open('/words')
   await press(/뜻 고르기 .*시작/)

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { ClosingNotice } from '@/features/learning/ClosingNotice'
+import { useDropDraft } from '@/features/learning/draft'
 import { QuestionPlayer } from '@/features/learning/QuestionPlayer'
 import { useSubmitAnswer, useTodayStudy } from '@/features/learning/queries'
 import type { Choice } from '@/features/learning/types'
@@ -21,6 +22,8 @@ export function StudyPage() {
 
   const items = study.data?.items.filter((item) => !item.excluded)
   const item = items?.find(({ itemId }) => itemId === currentId) ?? items?.find(({ result }) => !result)
+  // 풀 문제가 남지 않았으면 되살릴 답도 없다
+  useDropDraft(items !== undefined && !item)
 
   async function submit(itemId: number, choice: Choice, elapsedMs: number | null) {
     setCurrentId(itemId)
