@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 import { RateBar } from './RateBar'
@@ -51,8 +52,8 @@ function TypeRow({ item, minSolved }: { item: TypeProgress; minSolved: number })
       <RateBar label={`${type} 정답률`} value={accuracy} tone={weak ? 'bg-wrong' : checkMore ? 'bg-notice' : undefined} />
       <p className="flex flex-wrap items-center gap-2 text-small text-muted">
         {change === null ? '아직 비교할 기록이 없어요' : `지난주보다 ${change > 0 ? '+' : ''}${change}%p`}
-        {weak && <span className="rounded-lg bg-wrong-bg px-2 py-1 font-bold text-wrong">약한 유형</span>}
-        {checkMore && <span className="rounded-lg bg-notice-bg px-2 py-1 font-bold text-notice">더 확인해 볼 유형</span>}
+        {weak && <Badge tone="wrong">약한 유형</Badge>}
+        {checkMore && <Badge tone="notice">더 확인해 볼 유형</Badge>}
       </p>
     </li>
   )

@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 const tones = {
   accent: 'bg-accent text-primary-hover',
   correct: 'bg-correct-bg text-correct',
+  wrong: 'bg-wrong-bg text-wrong',
+  notice: 'bg-notice-bg text-notice',
   disabled: 'bg-disabled text-disabled-text',
   plain: 'bg-background text-muted',
 }
