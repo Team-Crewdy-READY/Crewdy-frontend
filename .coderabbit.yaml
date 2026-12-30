@@ -1,0 +1,28 @@
+# CodeRabbit 설정. CodeRabbit 리뷰는 참고용이고 승인으로 세지 않는다 (CONTRIBUTING 3장).
+language: "ko-KR"
+tone_instructions: "짧은 한국어 평서문. 근거 파일:줄과 기획안 장 번호·결정 번호(D-xxx)를 함께 적는다."
+early_access: false
+reviews:
+  profile: "chill"
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  collapse_walkthrough: true
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches: ["develop"]
+  path_filters:
+    - "!**/pnpm-lock.yaml"
+  path_instructions:
+    - path: "**/*"
+      instructions: |
+        규칙 원본은 https://github.com/team-study-READY/Crewdy-toeic-docs 의 docs/05-convention/개발규칙.md 1장이다.
+        - 기획안 4장의 지금 마일스톤(M0) 밖 기능, 11장 미정 사항을 임의로 정한 코드.
+        - 비밀값, .env, 실제 개인정보, 협력 학원의 실제 문제·해설로 보이는 내용.
+    - path: "src/**"
+      instructions: |
+        features 간 import, mutation 뒤 수동 재조회, VITE_* 비밀값, 기기 시계로 "오늘"을 계산하는 곳, 되돌릴 수 없는 버튼에 확인창이 없는 곳.
+    - path: ".github/**"
+      instructions: |
+        검사가 약해지지 않았는가 (write-all, pull_request_target, 필수 job 이름 변경, 실패를 무시하는 || true).
