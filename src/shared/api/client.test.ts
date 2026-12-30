@@ -1,0 +1,107 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { ApiError, request } from './client'
+
+const fetchMock = vi.fn<typeof fetch>()
+beforeEach(() => {
+  fetchMock.mockReset()
+  vi.stubGlobal('fetch', fetchMock)
+  document.cookie = 'other=1'
+  document.cookie = 'XSRF-TOKEN=first'
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  document.cookie = 'XSRF-TOKEN=; max-age=0'
+})
+
+const reply = (status: number, body: unknown, headers?: HeadersInit) => Response.json(body, { status, headers })
+const csrfInvalid = () => reply(403, { code: 'CSRF_INVALID', message: '다시 시도해 주세요.', fields: [] })
+const calls = () => fetchMock.mock.calls.map(([path, init]) => [init?.method, path, new Headers(init?.headers).get('X-XSRF-TOKEN')])
+const failure = (promise: Promise<unknown>) =>
+  promise.then(
+    () => expect.unreachable('실패해야 한다'),
+    (error: unknown) => error as ApiError,
+  )
+
+test('[API명세서 1-1] 쓰기 요청에만 지금 쿠키의 토큰을 넣는다', async () => {
+  fetchMock.mockImplementation(async () => reply(200, {}))
+  await request('GET', '/api/me')
+  await request('PUT', '/api/me/goal', {})
+  document.cookie = 'XSRF-TOKEN=second'
+  await request('POST', '/api/study/today')
+  expect(calls()).toEqual([
+    ['GET', '/api/me', null],
+    ['PUT', '/api/me/goal', 'first'],
+    ['POST', '/api/study/today', 'second'],
+  ])
+})
+
+test('[API명세서 1-6] CSRF_INVALID면 GET /api/me로 쿠키를 새로 받고 같은 요청을 한 번 다시 보낸다', async () => {
+  fetchMock
+    .mockResolvedValueOnce(csrfInvalid())
+    .mockImplementationOnce(async () => {
+      document.cookie = 'XSRF-TOKEN=second'
+      // 로그인하기 전에도 쿠키는 준다
+      return reply(401, { code: 'UNAUTHENTICATED', message: '다시 로그인해 주세요.', fields: [] })
+    })
+    .mockResolvedValueOnce(reply(200, { saved: true }))
+  expect(await request('PUT', '/api/me/goal', { dailyCount: 10 })).toEqual({ saved: true })
+  expect(calls()).toEqual([
+    ['PUT', '/api/me/goal', 'first'],
+    ['GET', '/api/me', null],
+    ['PUT', '/api/me/goal', 'second'],
+  ])
+  expect(fetchMock.mock.calls[2]?.[1]?.body).toBe('{"dailyCount":10}')
+})
+
+test('다시 보내도 CSRF_INVALID면 멈추고 알린다', async () => {
+  fetchMock.mockImplementation(async (path) => (path === '/api/me' ? reply(200, {}) : csrfInvalid()))
+  expect(await failure(request('POST', '/api/study/today'))).toMatchObject({ status: 403, code: 'CSRF_INVALID' })
+  expect(fetchMock).toHaveBeenCalledTimes(3)
+})
+
+test('역할이 달라서 난 403은 다시 보내지 않는다', async () => {
+  fetchMock.mockImplementation(async () => reply(403, { code: 'FORBIDDEN', message: '볼 수 없는 화면이에요.', fields: [] }))
+  expect(await failure(request('POST', '/api/study/today'))).toMatchObject({ status: 403, code: 'FORBIDDEN' })
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+})
+
+test('연결이 끊기면 status가 0이고 스스로 다시 보내지 않는다', async () => {
+  fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+  expect(await failure(request('POST', '/api/study/items/1/answer', { choice: 'A' }))).toMatchObject({ status: 0, code: '-' })
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+})
+
+test('본문을 받다가 끊겨도 연결 끊김이다', async () => {
+  const body = new ReadableStream({ start: (controller) => controller.error(new TypeError('network error')) })
+  fetchMock.mockResolvedValue(new Response(body, { status: 200 }))
+  expect(await failure(request('GET', '/api/me'))).toMatchObject({ status: 0, code: '-' })
+})
+
+test('10초 동안 응답이 없으면 연결 끊김과 같다', async () => {
+  const timer = new AbortController()
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timer.signal)
+  fetchMock.mockImplementation(
+    (_path, init) => new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('', 'TimeoutError')))),
+  )
+  const failed = failure(request('GET', '/api/me'))
+  timer.abort()
+  expect(await failed).toMatchObject({ status: 0, code: '-' })
+  expect(timeout).toHaveBeenCalledWith(10_000)
+})
+
+test('204는 본문 없이 성공이다', async () => {
+  fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
+  expect(await request('POST', '/api/auth/logout')).toBeUndefined()
+})
+
+test('429는 기다릴 초를 함께 준다. 헤더가 없으면 null이다', async () => {
+  const body = { code: 'TOO_MANY_ATTEMPTS', message: '잠시 뒤에 다시 시도해 주세요.', fields: [] }
+  fetchMock.mockResolvedValueOnce(reply(429, body, { 'Retry-After': '42' })).mockResolvedValueOnce(reply(429, body))
+  expect(await failure(request('POST', '/api/auth/login', {}))).toMatchObject({ status: 429, code: 'TOO_MANY_ATTEMPTS', retryAfterSeconds: 42 })
+  expect(await failure(request('POST', '/api/auth/login', {}))).toMatchObject({ retryAfterSeconds: null })
+})
+
+test('오류 본문이 JSON이 아니면 500처럼 다룬다', async () => {
+  fetchMock.mockResolvedValue(new Response('<html>', { status: 502 }))
+  expect(await failure(request('GET', '/api/me'))).toMatchObject({ status: 502, code: 'INTERNAL_ERROR', fields: [] })
+})

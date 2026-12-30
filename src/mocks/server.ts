@@ -24,7 +24,7 @@ function startClockAt(time: string) {
 
 /**
  * 서버 대신 /api 요청에 답한다. 화면의 코드는 서버가 있을 때와 똑같이 fetch를 부른다.
- * M1에서 서버를 붙이면 mocks/ 폴더와 main.tsx의 호출을 지운다.
+ * mock 모드에서만 들어간다 (main.tsx).
  * 주소 끝에 ?mock=loading 이나 ?mock=error 를 붙이면 불러오는 중과 오류 화면을 볼 수 있다.
  * &api=/api/me/plan 을 더하면 그 API만 그렇게 된다.
  * ?time=23:44:50 은 앱을 연 시각을 그때(KST)로 바꾼다. 종료 알림을 볼 때 쓴다.

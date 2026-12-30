@@ -71,3 +71,11 @@ jobs:
           # 빌드 뒤인데 산출물 폴더가 없으면 검사가 조용히 빠지므로 실패시킨다.
           [ -d dist ] || { echo "::error::dist 없음 — 빌드 경로 확인"; exit 1; }
           bash .github/scripts/bundle-secret-check.sh dist
+      - if: steps.detect.outputs.exists == 'true'
+        name: 실서버 빌드에 가짜 데이터가 없는지 (개발규칙 1-1)
+        run: |
+          # 가짜 문제의 해설과 단어의 예문이 하나라도 번들에 있으면 정답도 들어간 것이다.
+          grep -ohP "(explanation|example): '\K[^'\\\\]{10,}(?=')" src/mocks/questions.ts src/mocks/wordList.ts > "$RUNNER_TEMP/mock-texts"
+          [ "$(wc -l < "$RUNNER_TEMP/mock-texts")" -ge 20 ] || { echo "::error::견줄 가짜 데이터를 찾지 못함 — 검사를 고쳐야 한다"; exit 1; }
+          if grep -rlFf "$RUNNER_TEMP/mock-texts" dist; then echo "::error::실서버 빌드에 가짜 데이터가 들어 있다"; exit 1; fi
+          echo "가짜 데이터 없음"
