@@ -34,6 +34,7 @@ dist/
 coverage/
 *.tsbuildinfo
 .vite/
+.vercel/
 
 # Claude 개인 설정과 지시
 .claude/settings.local.json

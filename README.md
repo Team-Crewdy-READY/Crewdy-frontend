@@ -15,6 +15,13 @@ pnpm install
 pnpm dev
 ```
 
+| 명령 | 데이터 |
+| --- | --- |
+| `pnpm dev` · `pnpm build:mock` | 가짜 데이터. 서버가 없어도 된다 |
+| `pnpm dev:server` · `pnpm build` | 실서버. 개발할 때는 `/api`를 `localhost:8080`의 백엔드로 넘긴다 |
+
+**가짜 데이터에는 정답이 있어서 `pnpm build`에는 넣지 않는다.** 들어가면 CI가 실패한다. 서버를 배포하기 전까지 Vercel은 `build:mock`을 쓴다 (`vercel.json`).
+
 올리기 전에 `pnpm lint && pnpm typecheck && pnpm test && pnpm build`를 돌린다.
 
 ## 화면을 만들 때
