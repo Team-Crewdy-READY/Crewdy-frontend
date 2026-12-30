@@ -296,6 +296,67 @@ test('[API명세서 1-6] 어휘: 풀던 단어와 고르던 답이 돌아온다'
   expect(answerOf(/answer$/)).toEqual({ choice: 'B', elapsedMs: null })
 })
 
+test('[#168] 어휘를 풀다가 자정을 넘기면 답을 버리고 알린 뒤 카드부터 보인다', async () => {
+  const { queryClient } = open('/words')
+  await press(/뜻 고르기 .*시작/)
+  await expireWhileSolving()
+  logInAs({ today: '2027-01-14' })
+  await press('다시 시도')
+  expect(await screen.findByRole('heading', { name: '날짜가 바뀌었어요' })).toBeTruthy()
+  expect(queryClient.getQueryData(['draft'])).toBeUndefined()
+  await press('계속하기')
+  await press(/뜻 고르기 .*시작/)
+  expect(await checked()).toBe(-1)
+})
+
+test('[#168] 어휘: 풀던 단어를 다른 곳에서 이미 풀었으면 답을 지우고 카드부터 보인다', async () => {
+  const { queryClient } = open('/words')
+  await press(/뜻 고르기 .*시작/)
+  await expireWhileSolving()
+  logInAs()
+  const { items } = await (await globalThis.fetch('/api/words/today', { method: 'POST' })).json()
+  await globalThis.fetch(`/api/words/items/${items[0].itemId}/answer`, { method: 'POST', body: JSON.stringify({ choice: 'A', elapsedMs: null }) })
+  await press('다시 시도')
+  expect(await screen.findByRole('button', { name: /이어 풀기/ })).toBeTruthy()
+  expect(screen.queryAllByRole('radio')).toEqual([])
+  expect(queryClient.getQueryData(['draft'])).toBeUndefined()
+})
+
+test.each([
+  ['오늘의 학습', '/study', null],
+  ['어휘', '/words', /뜻 고르기 .*시작/],
+])('[API명세서 3-2] %s: 답을 고르기 전에 로그인이 끝났어도 돌아와서 낸 답의 시간은 null이다', async (_, path, start) => {
+  const { queryClient } = open(path)
+  if (start) await press(start)
+  await screen.findAllByRole('radio')
+  logOut()
+  await act(() => queryClient.invalidateQueries())
+  await loginScreen()
+  logInAs()
+  await press('다시 시도')
+  expect(await checked()).toBe(-1)
+  await pick(1)
+  await press(/^정답 확인/)
+  await screen.findByRole('button', { name: /^다음/ })
+  expect(answerOf(/answer$/)).toEqual({ choice: 'B', elapsedMs: null })
+})
+
+test('[#168] 답을 고르기 전이었으면 날짜가 바뀌어도 지운 답이 있다고 알리지 않는다', async () => {
+  const { queryClient } = open('/study')
+  await screen.findAllByRole('radio')
+  logOut()
+  await act(() => queryClient.invalidateQueries())
+  await loginScreen()
+  logInAs({ today: '2027-01-14' })
+  await press('다시 시도')
+  expect(await checked()).toBe(-1)
+  // 새 날의 문제라 처음부터 잰다
+  await pick(1)
+  await press(/^정답 확인/)
+  await screen.findByRole('button', { name: /^다음 문제/ })
+  expect(answerOf(/answer$/)).toEqual({ choice: 'B', elapsedMs: expect.any(Number) })
+})
+
 const reviewItem = (reviewId: number, round: number) => ({
   reviewId, round, part: 5, group: null, sentence: `가짜 문장 ${reviewId} -------.`, choices: { A: 'a', B: 'b', C: 'c', D: 'd' }, nextReviewDate: '2027-01-13',
 })
@@ -308,7 +369,7 @@ test.each([
   const list = (now: number) => Response.json({ items: now === 0 ? [reviewItem(8, 1), reviewItem(7, 1)] : [reviewItem(7, now), reviewItem(8, 1)], restCount: 0 })
   const loggedIn = intercept
   intercept = (path) => (path === '/api/reviews/today' ? list(1) : loggedIn(path))
-  open('/reviews')
+  const { router, queryClient } = open('/reviews')
   await press(/오늘 복습 다시 풀기/)
   await expireWhileSolving()
   logInAs({ today })
@@ -318,6 +379,13 @@ test.each([
   await press('다시 시도')
   if (!resumed) {
     expect(await screen.findByText(/복습 목록을 새로 불러왔어요/)).toBeTruthy()
+    // 나갔다 다시 열면 같은 안내가 되풀이되지 않는다
+    expect(queryClient.getQueryData(['draft'])).toBeUndefined()
+    await act(() => router.navigate('/'))
+    await screen.findByRole('heading', { name: '홈' })
+    await act(() => router.navigate('/reviews'))
+    await screen.findByRole('button', { name: /오늘 복습 다시 풀기/ })
+    expect(screen.queryByText(/복습 목록을 새로 불러왔어요/)).toBeNull()
     await press(/오늘 복습 다시 풀기/)
     expect(await checked()).toBe(-1)
     return
@@ -335,6 +403,9 @@ test.each([
   ['LEARNER', '/login', '/'],
   ['LEARNER', 'https://example.com/progress', '/'],
   ['LEARNER', '//example.com/progress', '/'],
+  ['LEARNER', '/\\example.com', '/'],
+  ['LEARNER', '/%2F%2Fexample.com', '/'],
+  ['LEARNER', 'javascript:alert(1)', '/'],
   ['CONTENT_ADMIN', '/admin/questions?page=1', '/admin/questions'],
   ['CONTENT_ADMIN', '/progress', '/admin/questions'],
 ])('[#168] %s가 %s에서 돌아오면 %s로 간다', async (role, from, to) => {

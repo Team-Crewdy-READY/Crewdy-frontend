@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { useResumedQuestion } from '@/features/learning/draft'
+import { useDropDraft, useResumedQuestion } from '@/features/learning/draft'
 import { QuestionPlayer } from '@/features/learning/QuestionPlayer'
 import { useSubmitReview, useTodayReviews, useTodayStudy } from '@/features/learning/queries'
 import type { Choice, ReviewItem } from '@/features/learning/types'
@@ -38,6 +38,7 @@ export function ReviewsPage() {
     if (first) setSolving({ items: [first, ...items.filter((one) => one !== first)], index: 0, done: 0 })
     else setListChanged(true)
   }
+  useDropDraft(listChanged)
 
   const isSolving = solving !== null
   useEffect(() => {

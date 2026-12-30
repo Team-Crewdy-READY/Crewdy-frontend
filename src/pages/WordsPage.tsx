@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { useResumedQuestion } from '@/features/learning/draft'
+import { useDropDraft, useResumedQuestion } from '@/features/learning/draft'
 import { useSubmitWord, useTodayStudy, useTodayWords, useWords } from '@/features/learning/queries'
 import type { ChoiceKey } from '@/features/learning/types'
 import { WordExample } from '@/features/learning/WordExample'
@@ -22,9 +22,7 @@ export function WordsPage() {
   const test = useTodayWords(study.isSuccess)
   const words = useWords()
   const submitWord = useSubmitWord()
-  const resumed = useResumedQuestion()
-  // 풀던 중에 로그인이 끝났으면 단어가 온 뒤 이어서 연다
-  const [screen, setScreen] = useState<'cards' | 'quiz' | 'result'>(resumed?.startsWith('word-') ? 'quiz' : 'cards')
+  const [screen, setScreen] = useState<'cards' | 'quiz' | 'result'>('cards')
   const [cardIndex, setCardIndex] = useState(0)
   // 채점하면 목록이 새로 와서 "안 푼 첫 단어"가 바뀐다. 다음 단어를 누를 때까지 풀던 단어에 머문다
   const [currentId, setCurrentId] = useState<number | null>(null)
@@ -35,6 +33,21 @@ export function WordsPage() {
   }, [screen])
 
   const items = test.data?.items ?? []
+
+  // 풀던 중에 로그인이 끝났으면 단어가 온 뒤 이어서 연다
+  const resumed = useResumedQuestion()
+  const [resuming, setResuming] = useState(resumed?.startsWith('word-') ?? false)
+  const [notFound, setNotFound] = useState(false)
+  if (resuming && test.data) {
+    const found = items.find(({ itemId, result }) => !result && `word-${itemId}` === resumed)
+    setResuming(false)
+    if (found) {
+      setCurrentId(found.itemId)
+      setScreen('quiz')
+    } else setNotFound(true)
+  }
+  useDropDraft(notFound)
+
   const done = items.filter(({ result }) => result).length
 
   async function submit(itemId: number, choice: ChoiceKey, elapsedMs: number | null) {
