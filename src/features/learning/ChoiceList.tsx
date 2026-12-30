@@ -13,7 +13,7 @@ interface ChoiceListProps {
   dontKnow?: boolean
 }
 
-const row = 'flex min-h-touch items-center gap-3 rounded-lg border px-3 py-2'
+const row = 'flex min-h-choice items-center gap-3 rounded-lg border px-3 py-2'
 const pickable =
   'cursor-pointer has-disabled:cursor-not-allowed has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary'
 

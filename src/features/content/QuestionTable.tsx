@@ -1,5 +1,6 @@
 /* oxlint-disable jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role -- 휴대폰에서 표를 카드로 바꾸면 display가 달라져 표의 역할이 사라지는 브라우저가 있다 */
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { EmptyState } from '@/shared/ui/EmptyState'
 import { ErrorState } from '@/shared/ui/ErrorState'
@@ -217,11 +218,7 @@ function QuestionRow({ item, active, onOpen }: { item: QuestionSummary; active: 
         </span>
       </td>
       <td role="cell" className={`${cell} max-md:col-start-3 max-md:row-start-1 max-md:justify-self-end max-md:p-0`}>
-        <span
-          className={`inline-block rounded-full px-2 py-1 font-bold whitespace-nowrap ${published ? 'bg-correct-bg text-correct' : 'bg-disabled text-disabled-text'}`}
-        >
-          {published ? '공개' : '숨김'}
-        </span>
+        <Badge tone={published ? 'correct' : 'disabled'}>{published ? '공개' : '숨김'}</Badge>
       </td>
       <td role="cell" className={`${cell} text-muted tabular-nums max-md:col-start-3 max-md:row-start-2 max-md:px-0`}>
         <span aria-hidden="true" className="md:hidden">

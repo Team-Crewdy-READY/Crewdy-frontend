@@ -10,6 +10,7 @@ import { TypeAccuracy } from '@/features/learning/TypeAccuracy'
 import type { Progress } from '@/features/learning/types'
 import { WeekCard } from '@/features/learning/WeekCard'
 import { WrongAnswers } from '@/features/learning/WrongAnswers'
+import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 import { EmptyState } from '@/shared/ui/EmptyState'
@@ -34,7 +35,7 @@ export function ProgressPage() {
     <div className="flex flex-col gap-3 break-keep">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
         <h1 className="text-title">내 학습 현황</h1>
-        {exam && <p className="rounded-lg bg-selected px-3 py-1 text-small font-bold text-primary-hover">{exam}</p>}
+        {exam && <Badge>{exam}</Badge>}
       </div>
       {fallback &&
         cardTitles.map((title) => (
