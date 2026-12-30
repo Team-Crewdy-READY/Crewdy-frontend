@@ -33,6 +33,7 @@ test('[API명세서 1-1] 쓰기 요청에만 지금 쿠키의 토큰을 넣는�
     ['PUT', '/api/me/goal', 'first'],
     ['POST', '/api/study/today', 'second'],
   ])
+  expect(fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers).get('Content-Type'))).toEqual([null, 'application/json', null])
 })
 
 test('[API명세서 1-6] CSRF_INVALID면 GET /api/me로 쿠키를 새로 받고 같은 요청을 한 번 다시 보낸다', async () => {
@@ -89,6 +90,13 @@ test('10초 동안 응답이 없으면 연결 끊김과 같다', async () => {
   expect(timeout).toHaveBeenCalledWith(10_000)
 })
 
+test('기다리는 시간은 요청마다 바꿀 수 있고, 다시 보낼 때도 같다', async () => {
+  const timeout = vi.spyOn(AbortSignal, 'timeout')
+  fetchMock.mockResolvedValueOnce(csrfInvalid()).mockImplementation(async () => reply(200, {}))
+  await request('POST', '/api/admin/questions/import', {}, 60_000)
+  expect(timeout.mock.calls).toEqual([[60_000], [10_000], [60_000]])
+})
+
 test('204는 본문 없이 성공이다', async () => {
   fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
   expect(await request('POST', '/api/auth/logout')).toBeUndefined()
@@ -101,7 +109,7 @@ test('429는 기다릴 초를 함께 준다. 헤더가 없으면 null이다', as
   expect(await failure(request('POST', '/api/auth/login', {}))).toMatchObject({ retryAfterSeconds: null })
 })
 
-test('오류 본문이 JSON이 아니면 500처럼 다룬다', async () => {
-  fetchMock.mockResolvedValue(new Response('<html>', { status: 502 }))
-  expect(await failure(request('GET', '/api/me'))).toMatchObject({ status: 502, code: 'INTERNAL_ERROR', fields: [] })
+test.each([502, 200])('본문이 JSON이 아니면 상태가 %d이어도 500처럼 다룬다', async (status) => {
+  fetchMock.mockResolvedValue(new Response('<html>', { status }))
+  expect(await failure(request('GET', '/api/me'))).toMatchObject({ status, code: 'INTERNAL_ERROR', fields: [] })
 })
