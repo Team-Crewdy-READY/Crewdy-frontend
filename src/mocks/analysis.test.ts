@@ -84,3 +84,12 @@ test('?mock=error&api= 로 분석만 오류로 만들 수 있다', async () => {
   await expect(getAnalysis()).rejects.toMatchObject({ status: 500 })
   expect(await getTodayLessons()).toEqual({ items: [] })
 })
+
+test('[D-095] 세트를 마치기 전에 동의를 끄면 지난 AI 분석은 남고, 마친 뒤에는 기본 분석이다', async () => {
+  startScenario('l2')
+  me.aiConsent = false
+  expect((await getAnalysis()).status).toBe('READY')
+  startScenario('l2done')
+  me.aiConsent = false
+  expect((await getAnalysis()).status).toBe('FALLBACK')
+})

@@ -55,7 +55,7 @@ function getAnalysis(): Analysis {
   if (me.accountId === 1) return { status: 'NONE', date: null, summary: null, points: [] }
 
   const finished = results.size > 0 && results.size === todaySet.questionIds.length
-  if (finished && analysisMock.pendingLeft > 0) {
+  if (finished && me.aiConsent && analysisMock.pendingLeft > 0) {
     analysisMock.pendingLeft -= 1
     return { status: 'PENDING', date: me.today, summary: null, points: [] }
   }
@@ -63,9 +63,11 @@ function getAnalysis(): Analysis {
   const date = finished ? me.today : dayFromToday(-1)
   // 다 풀기 전에는 지난 세트의 분석이라 오늘의 답을 넣지 않는다. 지난 세트의 틀린 답은 본문이 없어 번호를 주지 않는다 (가상데이터 6-5)
   const answers = finished ? [...results.values()] : []
-  const { summary, texts } = analysisMock.kind === 'RULE' ? getRuleText(getTypes(answers)) : getSampleText(date)
+  // 동의를 끄면 다음 세트부터 기본 분석이다. 지난 AI 분석은 그때까지 남는다 (D-095)
+  const byRule = analysisMock.kind === 'RULE' || (finished && !me.aiConsent)
+  const { summary, texts } = byRule ? getRuleText(getTypes(answers)) : getSampleText(date)
   return {
-    status: analysisMock.kind === 'RULE' ? 'FALLBACK' : 'READY',
+    status: byRule ? 'FALLBACK' : 'READY',
     date,
     summary,
     points: texts.map((text): AnalysisPoint => {

@@ -32,10 +32,12 @@ test.each([
   ['/words', '어휘', '학습자 메뉴'],
   ['/progress', '내 학습 현황', '학습자 메뉴'],
   ['/goal', '목표 설정', null],
+  ['/me', '내 정보', null],
   ['/study', '문제 풀이', null],
   ['/admin/questions', '문제 목록', '관리자 메뉴'],
   ['/nowhere', '없는 화면이에요', null],
 ])('[화면설계 1·2장] %s 은 "%s" 화면이고 메뉴는 %s', async (path, title, menu) => {
+  if (path.startsWith('/admin')) me.role = 'CONTENT_ADMIN'
   open(path)
   expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy()
   expect(screen.queryByRole('navigation')?.getAttribute('aria-label') ?? null).toBe(menu)
@@ -57,4 +59,20 @@ test('[화면설계 2장] 풀이 화면은 오늘 세트의 진행을 보이고,
   expect([progress.value, progress.max]).toEqual([0, 20])
   fireEvent.click(screen.getByRole('button', { name: '나가기' }))
   expect(await screen.findByRole('heading', { name: '홈' })).toBeTruthy()
+})
+
+test.each([
+  ['LEARNER', '/admin/questions', '첫 화면으로', '홈'],
+  ['CONTENT_ADMIN', '/progress', '첫 화면으로', '문제 목록'],
+  ['CONTENT_ADMIN', '/me', '첫 화면으로', '문제 목록'],
+  ['CONTENT_ADMIN', '/nowhere', '홈으로', '문제 목록'],
+  ['OPS_ADMIN', '/', '로그아웃', '로그인'],
+] as const)('[D-096] %s가 %s를 열면 그 화면의 API를 부르지 않고 알린다. [%s] → %s', async (role, path, button, next) => {
+  me.role = role
+  const fetched = vi.spyOn(globalThis, 'fetch')
+  open(path)
+  expect(await screen.findByRole('heading', { name: path === '/nowhere' ? '없는 화면이에요' : '볼 수 없는 화면이에요' })).toBeTruthy()
+  expect([...new Set(fetched.mock.calls.map(([url]) => url))]).toEqual(['/api/me'])
+  fireEvent.click(screen.getByRole('button', { name: button }))
+  expect(await screen.findByRole('heading', { level: 1, name: next })).toBeTruthy()
 })

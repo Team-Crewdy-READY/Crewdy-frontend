@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router'
+import { LogoutButton } from '@/features/account/LogoutButton'
 
 export function AdminLayout() {
   return (
@@ -11,6 +12,9 @@ export function AdminLayout() {
           문제 목록
         </NavLink>
         <span className="flex min-h-touch items-center px-4 text-disabled-text">파일 등록 (M1)</span>
+        <div className="md:mt-auto max-md:ml-auto">
+          <LogoutButton />
+        </div>
       </nav>
       <main className="flex-1 p-6 max-md:min-w-0 max-md:p-4">
         <Outlet />

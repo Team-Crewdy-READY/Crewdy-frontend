@@ -18,3 +18,20 @@ export interface Me {
   today: string
   demo: boolean
 }
+
+export type ConsentBlock =
+  | { kind: 'TEXT'; text: string }
+  | { kind: 'LIST'; items: { text: string; items: string[] }[] }
+  | { kind: 'TABLE'; headers: string[]; rows: string[][] }
+
+/** GET /api/auth/consent. 글은 서버가 준 그대로 보이고 화면이 따로 갖고 있지 않는다 (API명세서 2장) */
+export interface Consent {
+  version: string
+  items: {
+    code: 'PRIVACY' | 'AGE_18' | 'AI_ANALYSIS'
+    required: boolean
+    label: string
+    description: string | null
+    detail: ConsentBlock[] | null
+  }[]
+}

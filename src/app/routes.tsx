@@ -3,6 +3,7 @@ import { QuestionListPage } from '@/pages/admin/QuestionListPage'
 import { GoalPage } from '@/pages/GoalPage'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
+import { MyPage } from '@/pages/MyPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { ProgressPage } from '@/pages/ProgressPage'
 import { ReviewsPage } from '@/pages/ReviewsPage'
@@ -11,34 +12,44 @@ import { StudyResultPage } from '@/pages/StudyResultPage'
 import { WordsPage } from '@/pages/WordsPage'
 import { AdminLayout } from './AdminLayout'
 import { AppRoot } from './AppRoot'
+import { ForRole } from './ForRole'
 import { LearnerLayout } from './LearnerLayout'
 import { RouteError } from './RouteError'
 
-/** M0의 화면만 있다 (화면설계 1장). */
+/** 화면설계 1장. 역할이 다르면 ForRole이 막는다 */
 const screens: RouteObject[] = [
   {
     element: <AppRoot />,
     errorElement: <RouteError />,
     children: [
       {
-        element: <LearnerLayout showMenu />,
+        element: <ForRole only="LEARNER" />,
         children: [
-          { path: '/', element: <HomePage /> },
-          { path: '/reviews', element: <ReviewsPage /> },
-          { path: '/words', element: <WordsPage /> },
-          { path: '/progress', element: <ProgressPage /> },
+          {
+            element: <LearnerLayout showMenu />,
+            children: [
+              { path: '/', element: <HomePage /> },
+              { path: '/reviews', element: <ReviewsPage /> },
+              { path: '/words', element: <WordsPage /> },
+              { path: '/progress', element: <ProgressPage /> },
+            ],
+          },
+          {
+            element: <LearnerLayout />,
+            children: [
+              { path: '/goal', element: <GoalPage /> },
+              { path: '/me', element: <MyPage /> },
+              { path: '/study', element: <StudyPage /> },
+              { path: '/study/result', element: <StudyResultPage /> },
+            ],
+          },
         ],
       },
       {
-        element: <LearnerLayout />,
-        children: [
-          { path: '/goal', element: <GoalPage /> },
-          { path: '/study', element: <StudyPage /> },
-          { path: '/study/result', element: <StudyResultPage /> },
-          { path: '*', element: <NotFoundPage /> },
-        ],
+        element: <ForRole only="CONTENT_ADMIN" />,
+        children: [{ element: <AdminLayout />, children: [{ path: '/admin/questions', element: <QuestionListPage /> }] }],
       },
-      { element: <AdminLayout />, children: [{ path: '/admin/questions', element: <QuestionListPage /> }] },
+      { element: <LearnerLayout />, children: [{ path: '*', element: <NotFoundPage /> }] },
     ],
   },
 ]
