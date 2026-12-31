@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useDropDraft, useResumedQuestion } from '@/features/learning/draft'
 import { QuestionPlayer } from '@/features/learning/QuestionPlayer'
 import { useSubmitReview, useTodayReviews, useTodayStudy } from '@/features/learning/queries'
 import type { Choice, ReviewItem } from '@/features/learning/types'
@@ -11,6 +12,8 @@ import { ErrorState } from '@/shared/ui/ErrorState'
 import { Icon } from '@/shared/ui/Icon'
 import { LoadingState } from '@/shared/ui/LoadingState'
 import { SolvingFrame } from '@/shared/ui/SolvingFrame'
+
+const keyOf = ({ reviewId, round }: ReviewItem) => `review-${reviewId}-${round}`
 
 const card = 'rounded-2xl border border-line bg-white'
 
@@ -24,6 +27,18 @@ export function ReviewsPage() {
   const [finished, setFinished] = useState(false)
   const [listChanged, setListChanged] = useState(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
+
+  // 풀던 중에 로그인이 끝났으면 목록이 온 뒤 그 문제를 다시 연다
+  const resumed = useResumedQuestion()
+  const [resuming, setResuming] = useState(resumed?.startsWith('review-') ?? false)
+  if (resuming && reviews.data) {
+    const { items } = reviews.data
+    const first = items.find((one) => keyOf(one) === resumed)
+    setResuming(false)
+    if (first) setSolving({ items: [first, ...items.filter((one) => one !== first)], index: 0, done: 0 })
+    else setListChanged(true)
+  }
+  useDropDraft(listChanged)
 
   const isSolving = solving !== null
   useEffect(() => {
@@ -57,6 +72,9 @@ export function ReviewsPage() {
           key={item.reviewId}
           review
           question={item}
+          questionKey={keyOf(item)}
+          // 복습은 자정을 넘겨 내도 받는다 (API명세서 4-2)
+          date={null}
           number={index + 1}
           onSubmit={(choice, elapsedMs) => submit(item, choice, elapsedMs)}
           onNext={() => {

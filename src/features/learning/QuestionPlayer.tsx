@@ -5,11 +5,16 @@ import { Icon } from '@/shared/ui/Icon'
 import { ChoiceList } from './ChoiceList'
 import { Explanation } from './Explanation'
 import { ReportProblem } from './ReportProblem'
+import { useChoice } from './draft'
 import { toMonthDay, useElapsedMs } from './solving'
 import type { AnswerResult, Cause, Choice, StudyItem } from './types'
 
 interface QuestionPlayerProps {
   question: Pick<StudyItem, 'part' | 'sentence' | 'choices'>
+  /** 고르던 답을 되살릴 때 같은 문제인지 보는 값. 예: study-31 */
+  questionKey: string
+  /** 이 문제를 낼 수 있는 날 (서버가 준 날짜). 날이 바뀌어도 낼 수 있으면 null */
+  date: string | null
   /** 세트에서 몇 번째 문제인지 */
   number: number
   /** 오답 복습이면 맞혀도 다음 복습일이나 복습을 마친 것을 보인다 */
@@ -28,8 +33,8 @@ const causeNames: Record<Cause, string> = {
 }
 
 /** 한 문제를 푼다. 문제가 바뀌면 부르는 쪽이 key를 바꿔 새로 연다. */
-export function QuestionPlayer({ question, number, review = false, onSubmit, onNext }: QuestionPlayerProps) {
-  const [choice, setChoice] = useState<Choice | null>(null)
+export function QuestionPlayer({ question, questionKey, date, number, review = false, onSubmit, onNext }: QuestionPlayerProps) {
+  const { choice, setChoice, restored, forget } = useChoice<Choice>(questionKey, date)
   const [status, setStatus] = useState<'idle' | 'sending' | 'failed'>('idle')
   const [result, setResult] = useState<AnswerResult | null>(null)
   const getElapsedMs = useElapsedMs()
@@ -48,7 +53,8 @@ export function QuestionPlayer({ question, number, review = false, onSubmit, onN
     if (!choice) return
     setStatus('sending')
     try {
-      setResult(await onSubmit(choice, getElapsedMs()))
+      setResult(await onSubmit(choice, restored ? null : getElapsedMs()))
+      forget()
     } catch {
       setStatus('failed')
     }

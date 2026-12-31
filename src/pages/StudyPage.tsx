@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { ClosingNotice } from '@/features/learning/ClosingNotice'
+import { useDropDraft } from '@/features/learning/draft'
 import { QuestionPlayer } from '@/features/learning/QuestionPlayer'
 import { useSubmitAnswer, useTodayStudy } from '@/features/learning/queries'
 import type { Choice } from '@/features/learning/types'
@@ -21,6 +22,8 @@ export function StudyPage() {
 
   const items = study.data?.items.filter((item) => !item.excluded)
   const item = items?.find(({ itemId }) => itemId === currentId) ?? items?.find(({ result }) => !result)
+  // 풀 문제가 남지 않았으면 되살릴 답도 없다
+  useDropDraft(items !== undefined && !item)
 
   async function submit(itemId: number, choice: Choice, elapsedMs: number | null) {
     setCurrentId(itemId)
@@ -48,7 +51,7 @@ export function StudyPage() {
       return <EmptyState message="날짜가 바뀌었어요" action={<Button onClick={() => setDayChanged(false)}>오늘의 학습 열기</Button>} />
     }
     if (study.isPending) return <LoadingState />
-    if (!items) return <ErrorState onRetry={() => study.refetch()} />
+    if (!study.data || !items) return <ErrorState onRetry={() => study.refetch()} />
     if (items.length === 0) {
       return <EmptyState message="오늘 풀 새 문제가 없어요" action={<Button onClick={() => navigate('/reviews')}>복습으로 가기</Button>} />
     }
@@ -59,6 +62,8 @@ export function StudyPage() {
         <QuestionPlayer
           key={item.itemId}
           question={item}
+          questionKey={`study-${item.itemId}`}
+          date={study.data.date}
           number={items.indexOf(item) + 1}
           onSubmit={(choice, elapsedMs) => submit(item.itemId, choice, elapsedMs)}
           onNext={next}

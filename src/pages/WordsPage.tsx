@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useDropDraft, useResumedQuestion } from '@/features/learning/draft'
 import { useSubmitWord, useTodayStudy, useTodayWords, useWords } from '@/features/learning/queries'
 import type { ChoiceKey } from '@/features/learning/types'
 import { WordExample } from '@/features/learning/WordExample'
@@ -32,9 +33,24 @@ export function WordsPage() {
   }, [screen])
 
   const items = test.data?.items ?? []
+
+  // 풀던 중에 로그인이 끝났으면 단어가 온 뒤 이어서 연다
+  const resumed = useResumedQuestion()
+  const [resuming, setResuming] = useState(resumed?.startsWith('word-') ?? false)
+  const [notFound, setNotFound] = useState(false)
+  if (resuming && test.data) {
+    const found = items.find(({ itemId, result }) => !result && `word-${itemId}` === resumed)
+    setResuming(false)
+    if (found) {
+      setCurrentId(found.itemId)
+      setScreen('quiz')
+    } else setNotFound(true)
+  }
+  useDropDraft(notFound)
+
   const done = items.filter(({ result }) => result).length
 
-  async function submit(itemId: number, choice: ChoiceKey, elapsedMs: number) {
+  async function submit(itemId: number, choice: ChoiceKey, elapsedMs: number | null) {
     setCurrentId(itemId)
     try {
       return await submitWord.mutateAsync({ itemId, choice, elapsedMs })
@@ -49,13 +65,15 @@ export function WordsPage() {
   }
 
   const item = items.find(({ itemId }) => itemId === currentId) ?? items.find(({ result }) => !result)
-  if (screen === 'quiz' && item) {
+  if (screen === 'quiz' && test.data && item) {
     const nextItem = items.find(({ itemId, result }) => !result && itemId !== item.itemId)
     return (
       <SolvingFrame label="어휘" title="뜻 고르기" progress={{ done, total: items.length }} onExit={() => setScreen('cards')}>
         <WordQuiz
           key={item.itemId}
           word={item}
+          questionKey={`word-${item.itemId}`}
+          date={test.data.date}
           last={!nextItem}
           onSubmit={(choice, elapsedMs) => submit(item.itemId, choice, elapsedMs)}
           onNext={() => (nextItem ? setCurrentId(nextItem.itemId) : setScreen('result'))}
