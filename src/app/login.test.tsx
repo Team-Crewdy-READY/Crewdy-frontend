@@ -107,6 +107,19 @@ test('[API명세서 1-6] 처음부터 로그인하지 않았으면 로그인 화
   expect(router.state.location.search).toBe('?tab=1')
 })
 
+test('[#168] 주소가 먼저 바뀌고 화면이 늦게 바뀌어도 그동안 오류 화면을 보이지 않는다', async () => {
+  logOut()
+  const router = createMemoryRouter(routes, { initialEntries: ['/progress'] })
+  // 주소는 이미 /login이라 다시 보내지 않는데 화면은 아직 /progress인 때
+  const moved = createMemoryRouter(routes, { initialEntries: ['/login'] })
+  const queryClient = createQueryClient(moved)
+  render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>)
+  await vi.waitFor(() => expect(queryClient.getQueryState(['me'])?.status).toBe('error'))
+  await act(() => new Promise((done) => setTimeout(done, 50)))
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByRole('status')).toBeTruthy()
+})
+
 test('[API명세서 1-6] 오늘의 학습: 같은 계정이면 고르던 답이 남고, 저절로 보내지 않으며, 시간은 null이다', async () => {
   const { router } = open('/study')
   await expireWhileSolving()
@@ -353,23 +366,35 @@ test('[#168] 어휘: 풀던 단어를 다른 곳에서 이미 풀었으면 답�
   expect(queryClient.getQueryData(['draft'])).toBeUndefined()
 })
 
+const reviewItem = (reviewId: number, round: number) => ({
+  reviewId, round, part: 5, group: null, sentence: `가짜 문장 ${reviewId} -------.`, choices: { A: 'a', B: 'b', C: 'c', D: 'd' }, nextReviewDate: '2027-01-13',
+})
+
 test.each([
-  ['오늘의 학습', '/study', null],
-  ['어휘', '/words', /뜻 고르기 .*시작/],
-])('[API명세서 3-2] %s: 답을 고르기 전에 로그인이 끝났어도 돌아와서 낸 답의 시간은 null이다', async (_, path, start) => {
+  ['오늘의 학습', '/study', null, {}],
+  ['어휘', '/words', /뜻 고르기 .*시작/, {}],
+  ['오답 복습', '/reviews', /오늘 복습 다시 풀기/, { round: 1 }],
+])('[API명세서 3-2] %s: 답을 고르기 전에 로그인이 끝났어도 돌아와서 낸 답의 시간은 null이다', async (_, path, start, extra) => {
+  const logIn = () => {
+    logInAs()
+    const loggedIn = intercept
+    intercept = (path) => (path === '/api/reviews/today' ? Response.json({ items: [reviewItem(7, 1), reviewItem(8, 1)], restCount: 0 }) : loggedIn(path))
+  }
+  logIn()
   const { queryClient } = open(path)
   if (start) await press(start)
   await screen.findAllByRole('radio')
   logOut()
   await act(() => queryClient.invalidateQueries())
   await loginScreen()
-  logInAs()
+  logIn()
   await press('다시 시도')
   expect(await checked()).toBe(-1)
   await pick(1)
   await press(/^정답 확인/)
-  await screen.findByRole('button', { name: /^다음/ })
-  expect(answerOf(/answer$/)).toEqual({ choice: 'B', elapsedMs: null })
+  // 복습 목록은 테스트가 만든 것이라 가짜 서버가 채점하지 못한다
+  if (path !== '/reviews') await screen.findByRole('button', { name: /^다음/ })
+  await vi.waitFor(() => expect(answerOf(/answer$/)).toEqual({ ...extra, choice: 'B', elapsedMs: null }))
 })
 
 test('[#168] 답을 고르기 전이었으면 날짜가 바뀌어도 지운 답이 있다고 알리지 않는다', async () => {
@@ -386,10 +411,6 @@ test('[#168] 답을 고르기 전이었으면 날짜가 바뀌어도 지운 답�
   await press(/^정답 확인/)
   await screen.findByRole('button', { name: /^다음 문제/ })
   expect(answerOf(/answer$/)).toEqual({ choice: 'B', elapsedMs: expect.any(Number) })
-})
-
-const reviewItem = (reviewId: number, round: number) => ({
-  reviewId, round, part: 5, group: null, sentence: `가짜 문장 ${reviewId} -------.`, choices: { A: 'a', B: 'b', C: 'c', D: 'd' }, nextReviewDate: '2027-01-13',
 })
 
 test.each([
