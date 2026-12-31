@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import type { Choice } from './types'
 
-/** 풀던 문제 하나와 고르던 답. 조회 결과와 함께 메모리에만 두어, 계정이 바뀌면 app/queryClient.ts가 같이 지운다 (Crewdy-toeic-docs#168) */
+/** 풀던 문제 하나와 고르던 답. 조회 결과와 함께 메모리에만 두어, 계정이 바뀌면 app/queryClient.ts가 같이 지운다 (Crewdy-docs#168) */
 interface Draft {
   /** 어느 문제인지. 예: study-31 */
   question: string

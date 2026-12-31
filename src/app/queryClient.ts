@@ -6,7 +6,7 @@ import { draftKey, keepDraft } from '@/features/learning/draft'
 import type { LoginState } from '@/pages/LoginPage'
 import { isLoggedOut } from '@/shared/api/client'
 
-/** 로그인이 끝나거나 계정이 바뀌는 것을 여기 한 곳에서 다룬다 (API명세서 1-6, Crewdy-toeic-docs#168) */
+/** 로그인이 끝나거나 계정이 바뀌는 것을 여기 한 곳에서 다룬다 (API명세서 1-6, Crewdy-docs#168) */
 export function createQueryClient(router: Pick<ReturnType<typeof createMemoryRouter>, 'state' | 'navigate'>) {
   /** 마지막으로 본 계정. 아직 모르면 null */
   let accountId: number | null = null
