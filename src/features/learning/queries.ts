@@ -70,8 +70,11 @@ export function useSubmitWord() {
   return useMutation({
     mutationFn: submitWord,
     onSuccess: refresh,
-    onError: (error) => {
-      if (error instanceof ApiError && error.status === 409) return refresh()
+    onError: async (error) => {
+      if (!(error instanceof ApiError && error.status === 409)) return
+      // 새날의 단어는 오늘 세트를 연 다음에 부른다 (API명세서 7-2)
+      if (error.code === 'SET_CLOSED') await queryClient.invalidateQueries({ queryKey: todayStudyKey })
+      await refresh()
     },
   })
 }

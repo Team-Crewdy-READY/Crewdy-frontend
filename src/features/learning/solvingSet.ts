@@ -1,0 +1,68 @@
+import { useState } from 'react'
+import { ApiError } from '@/shared/api/client'
+
+interface SolvingSet<Item> {
+  /** 서버가 준 날짜 */
+  date: string
+  items: Item[]
+}
+
+/**
+ * 오늘의 학습과 어휘에서 세트를 차례로 푼다. 세트가 바뀌는 409와 자정을 여기 한 곳에서 다룬다 (API명세서 1-6).
+ * latest는 지금 서버의 세트이고, 답을 내면 새로 온다.
+ */
+export function useSolvingSet<Item extends { itemId: number; result: object | null }>(
+  latest: SolvingSet<Item> | undefined,
+  reload: () => Promise<{ data?: SolvingSet<Item> }>,
+) {
+  // 답을 낸 사이에 자정이 지나면 다음 날의 세트가 온다. 채점을 보고 다음을 누를 때까지는 풀던 세트로 그린다
+  const [held, setHeld] = useState<SolvingSet<Item> | null>(null)
+  // 채점하면 "안 푼 첫 문제"가 바뀐다. 다음을 누를 때까지 풀던 문제에 머문다
+  const [currentId, setCurrentId] = useState<number | null>(null)
+  const [stopped, setStopped] = useState<'SET_CLOSED' | 'QUESTION_HIDDEN' | null>(null)
+
+  // 로그인이 끝나 조회 결과를 지웠으면 들고 있던 것도 보이지 않는다
+  const set = latest && (held ?? latest)
+  const item = set?.items.find(({ itemId }) => itemId === currentId) ?? set?.items.find(({ result }) => !result)
+  const findNext = (from = set) => from?.items.find(({ itemId, result }) => !result && itemId !== item?.itemId)
+
+  /** 그 문제를 연다. null이면 안 푼 첫 문제다 */
+  function open(itemId: number | null) {
+    setHeld(null)
+    setStopped(null)
+    setCurrentId(itemId)
+  }
+
+  async function submit(itemId: number, send: () => Promise<NonNullable<Item['result']>>): Promise<NonNullable<Item['result']>> {
+    setCurrentId(itemId)
+    setHeld(set ?? null)
+    let graded: NonNullable<Item['result']>
+    try {
+      graded = await send()
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : null
+      // 답은 저장됐는데 응답만 끊겼다. 처음 낸 답과 채점을 보인다
+      const now = code === 'ALREADY_ANSWERED' ? (await reload()).data : undefined
+      const saved = now?.items.find((one) => one.itemId === itemId)?.result
+      if (code === 'SET_CLOSED' || (now && now.date !== set?.date)) setStopped('SET_CLOSED')
+      if (code === 'QUESTION_HIDDEN') setStopped(code)
+      if (!saved) throw error
+      graded = saved
+    }
+    setHeld((now) => now && { ...now, items: now.items.map((one) => (one.itemId === itemId ? { ...one, result: graded } : one)) })
+    return graded
+  }
+
+  /** 다음 문제를 연다. 남은 문제가 없으면 false */
+  function next() {
+    if (held && latest && held.date !== latest.date) {
+      setStopped('SET_CLOSED')
+      return true
+    }
+    const nextItem = findNext(latest)
+    if (nextItem) open(nextItem.itemId)
+    return nextItem !== undefined
+  }
+
+  return { date: set?.date, items: set?.items, item, isLast: !findNext(), stopped, open, submit, next }
+}

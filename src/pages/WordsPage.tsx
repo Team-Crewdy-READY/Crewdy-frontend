@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useDropDraft, useResumedQuestion } from '@/features/learning/draft'
 import { useSubmitWord, useTodayStudy, useTodayWords, useWords } from '@/features/learning/queries'
-import type { ChoiceKey } from '@/features/learning/types'
+import { useSolvingSet } from '@/features/learning/solvingSet'
 import { WordExample } from '@/features/learning/WordExample'
 import { WordQuiz } from '@/features/learning/WordQuiz'
-import { ApiError } from '@/shared/api/client'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { EmptyState } from '@/shared/ui/EmptyState'
@@ -24,15 +23,13 @@ export function WordsPage() {
   const submitWord = useSubmitWord()
   const [screen, setScreen] = useState<'cards' | 'quiz' | 'result'>('cards')
   const [cardIndex, setCardIndex] = useState(0)
-  // 채점하면 목록이 새로 와서 "안 푼 첫 단어"가 바뀐다. 다음 단어를 누를 때까지 풀던 단어에 머문다
-  const [currentId, setCurrentId] = useState<number | null>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
     if (screen !== 'quiz') titleRef.current?.focus()
   }, [screen])
 
-  const items = test.data?.items ?? []
+  const { date, items = [], item, isLast, stopped, open, submit, next } = useSolvingSet(test.data, test.refetch)
 
   // 풀던 중에 로그인이 끝났으면 단어가 온 뒤 이어서 연다
   const resumed = useResumedQuestion()
@@ -42,7 +39,7 @@ export function WordsPage() {
     const found = items.find(({ itemId, result }) => !result && `word-${itemId}` === resumed)
     setResuming(false)
     if (found) {
-      setCurrentId(found.itemId)
+      open(found.itemId)
       setScreen('quiz')
     } else setNotFound(true)
   }
@@ -50,33 +47,31 @@ export function WordsPage() {
 
   const done = items.filter(({ result }) => result).length
 
-  async function submit(itemId: number, choice: ChoiceKey, elapsedMs: number | null) {
-    setCurrentId(itemId)
-    try {
-      return await submitWord.mutateAsync({ itemId, choice, elapsedMs })
-    } catch (error) {
-      if (error instanceof ApiError && error.code === 'ALREADY_ANSWERED') {
-        // 답은 저장됐는데 응답만 끊겼다. 처음 낸 답과 채점을 보인다 (API명세서 1-6)
-        const saved = (await test.refetch()).data?.items.find((one) => one.itemId === itemId)?.result
-        if (saved) return saved
-      }
-      throw error
-    }
+  // 풀던 세트를 놓고 지금 서버의 세트로 돌아간다
+  const leave = (to: 'cards' | 'result') => {
+    open(null)
+    setScreen(to)
   }
-
-  const item = items.find(({ itemId }) => itemId === currentId) ?? items.find(({ result }) => !result)
-  if (screen === 'quiz' && test.data && item) {
-    const nextItem = items.find(({ itemId, result }) => !result && itemId !== item.itemId)
+  const goNext = () => {
+    if (!next()) leave('result')
+  }
+  if (screen === 'quiz' && stopped === 'SET_CLOSED') {
+    return <EmptyState message="날짜가 바뀌었어요" action={<Button onClick={() => leave('cards')}>오늘의 단어 열기</Button>} />
+  }
+  if (screen === 'quiz' && stopped === 'QUESTION_HIDDEN') {
+    return <EmptyState message="빠진 단어예요" action={<Button onClick={goNext}>다음 단어</Button>} />
+  }
+  if (screen === 'quiz' && date && item) {
     return (
-      <SolvingFrame label="어휘" title="뜻 고르기" progress={{ done, total: items.length }} onExit={() => setScreen('cards')}>
+      <SolvingFrame label="어휘" title="뜻 고르기" progress={{ done, total: items.length }} onExit={() => leave('cards')}>
         <WordQuiz
           key={item.itemId}
           word={item}
           questionKey={`word-${item.itemId}`}
-          date={test.data.date}
-          last={!nextItem}
-          onSubmit={(choice, elapsedMs) => submit(item.itemId, choice, elapsedMs)}
-          onNext={() => (nextItem ? setCurrentId(nextItem.itemId) : setScreen('result'))}
+          date={date}
+          last={isLast}
+          onSubmit={(choice, elapsedMs) => submit(item.itemId, () => submitWord.mutateAsync({ itemId: item.itemId, choice, elapsedMs }))}
+          onNext={goNext}
         />
       </SolvingFrame>
     )
@@ -174,7 +169,7 @@ export function WordsPage() {
         <Button
           className="w-full py-4"
           onClick={() => {
-            setCurrentId(null)
+            open(null)
             setScreen(done === items.length ? 'result' : 'quiz')
           }}
         >

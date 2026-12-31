@@ -17,6 +17,8 @@ const keyOf = ({ reviewId, round }: ReviewItem) => `review-${reviewId}-${round}`
 
 const card = 'rounded-2xl border border-line bg-white'
 
+const ANSWERED = '이미 답을 냈거나 바뀐 문제예요.'
+
 export function ReviewsPage() {
   const navigate = useNavigate()
   const study = useTodayStudy()
@@ -25,7 +27,7 @@ export function ReviewsPage() {
   // 낸 문제는 목록에서 빠지므로 시작할 때의 목록을 들고 푼다
   const [solving, setSolving] = useState<{ items: ReviewItem[]; index: number; done: number } | null>(null)
   const [finished, setFinished] = useState(false)
-  const [listChanged, setListChanged] = useState(false)
+  const [listChanged, setListChanged] = useState<string | null>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
 
   // 풀던 중에 로그인이 끝났으면 목록이 온 뒤 그 문제를 다시 연다
@@ -36,9 +38,9 @@ export function ReviewsPage() {
     const first = items.find((one) => keyOf(one) === resumed)
     setResuming(false)
     if (first) setSolving({ items: [first, ...items.filter((one) => one !== first)], index: 0, done: 0 })
-    else setListChanged(true)
+    else setListChanged(ANSWERED)
   }
-  useDropDraft(listChanged)
+  useDropDraft(listChanged !== null)
 
   const isSolving = solving !== null
   useEffect(() => {
@@ -54,7 +56,7 @@ export function ReviewsPage() {
     } catch (error) {
       // 이미 낸 답이거나 회차가 바뀌었다. 다시 보내도 받지 않으므로 새로 받은 목록으로 돌아간다 (API명세서 4-2)
       if (error instanceof ApiError && error.status === 409) {
-        setListChanged(true)
+        setListChanged(error.code === 'QUESTION_HIDDEN' ? '빠진 문제예요.' : ANSWERED)
         setSolving(null)
       }
       throw error
@@ -118,7 +120,7 @@ export function ReviewsPage() {
           <Button
             className="w-full py-4"
             onClick={() => {
-              setListChanged(false)
+              setListChanged(null)
               setSolving({ items, index: 0, done: 0 })
             }}
           >
@@ -146,7 +148,7 @@ export function ReviewsPage() {
         오답 복습
       </h1>
       {listChanged && (
-        <output className="rounded-xl bg-notice-bg p-4 text-small text-notice">이미 답을 냈거나 바뀐 문제예요. 복습 목록을 새로 불러왔어요.</output>
+        <output className="rounded-xl bg-notice-bg p-4 text-small text-notice">{listChanged} 복습 목록을 새로 불러왔어요.</output>
       )}
       {content()}
     </div>

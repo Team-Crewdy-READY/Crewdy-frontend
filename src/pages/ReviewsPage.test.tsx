@@ -125,3 +125,21 @@ test('[API명세서 1-6] 답은 저장됐는데 응답만 끊기면, 다른 답�
   expect(await screen.findByText(/이미 답을 냈거나 바뀐 문제예요/)).toBeTruthy()
   expect(await screen.findByText('4개')).toBeTruthy()
 })
+
+test('[API명세서 1-6] 열어 둔 복습 문제가 숨겨졌으면 빠졌다고 알리고 목록을 새로 불러온다', async () => {
+  await open('l2')
+  await screen.findByText('5개')
+  press('오늘 복습 다시 풀기')
+  const mockFetch = globalThis.fetch
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    if (String(input).endsWith('/answer')) return Response.json({ code: 'QUESTION_HIDDEN', message: '', fields: [] }, { status: 409 })
+    const response = await mockFetch(input, init)
+    if (!String(input).endsWith('/reviews/today')) return response
+    const body = await response.json()
+    return Response.json({ ...body, items: body.items.slice(1) })
+  })
+  fireEvent.click(screen.getByRole('radio', { name: '모르겠어요' }))
+  press('정답 확인')
+  expect(await screen.findByText('빠진 문제예요. 복습 목록을 새로 불러왔어요.')).toBeTruthy()
+  expect(screen.getByText('4개')).toBeTruthy()
+})

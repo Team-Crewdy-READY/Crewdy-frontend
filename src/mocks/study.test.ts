@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import { openTodayStudy, submitAnswer } from '@/features/learning/api'
+import { findAnswerKeys } from '@/features/learning/answerKeys'
 
 const realFetch = globalThis.fetch
 beforeEach(async () => {
@@ -13,6 +14,7 @@ beforeEach(async () => {
 test('[개발규칙 1-1] 답을 내기 전 응답에는 정답·해설·해석·유형의 칸이 없다', async () => {
   const set = await openTodayStudy()
   expect(set.items).toHaveLength(20)
+  expect(findAnswerKeys(set)).toEqual([])
   expect(set.typeReasons.reduce((sum, reason) => sum + reason.picked, 0)).toBe(20)
   for (const item of set.items) {
     expect(Object.keys(item).sort()).toEqual(['choices', 'excluded', 'group', 'itemId', 'part', 'result', 'sentence'])

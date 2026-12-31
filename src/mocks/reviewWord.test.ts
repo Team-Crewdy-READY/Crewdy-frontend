@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from 'vitest'
-import { getTodayReviews, getWords, openTodayWords, submitWord } from '@/features/learning/api'
+import { getTodayReviews, getWords, openTodayWords, submitAnswer, submitReview, submitWord } from '@/features/learning/api'
+import { findAnswerKeys } from '@/features/learning/answerKeys'
 import { startScenario } from './scenarios'
 import { installMockServer } from './server'
 
@@ -34,6 +35,7 @@ test('[가상데이터 6장] L1은 복습이 없고 새 단어 열 개다', asyn
 })
 
 test('[개발규칙 1-1] 풀기 전 응답에는 정답·해설·유형·뜻·예문의 칸이 없다', async () => {
+  expect(findAnswerKeys([await getTodayReviews(), await openTodayWords()])).toEqual([])
   for (const item of (await getTodayReviews()).items) {
     expect(Object.keys(item).sort()).toEqual(['choices', 'group', 'nextReviewDate', 'part', 'reviewId', 'round', 'sentence'])
   }
@@ -51,6 +53,21 @@ test('[기획안 5-6] 새 단어를 맞히면 7일 뒤, 복습 단어를 맞히�
   expect((await submitWord({ itemId: 201, choice: 'D', elapsedMs: 6000 })).nextReviewDate).toBe('2027-01-16')
   expect((await submitWord({ itemId: 202, choice: 'B', elapsedMs: 6000 })).nextReviewDate).toBe('2027-01-14')
   expect((await openTodayWords()).items.filter(({ result }) => result).map(({ itemId }) => itemId)).toEqual([201, 202, 204])
+})
+
+test('[API명세서 1-6] 다른 학습자의 문제, 복습, 단어 번호는 없는 번호와 똑같은 404다', async () => {
+  startScenario(null)
+  const send = [
+    (id: number) => submitAnswer({ itemId: id, choice: 'A', elapsedMs: null }),
+    (id: number) => submitReview({ reviewId: id, round: 1, choice: 'A', elapsedMs: null }),
+    (id: number) => submitWord({ itemId: id, choice: 'A', elapsedMs: null }),
+  ]
+  // L2의 번호를 L1이 보낸다
+  for (const [index, id] of [2001, 20130, 201].entries()) {
+    const missing = await send[index]!(99_999).catch((error: unknown) => error)
+    expect(missing).toMatchObject({ status: 404, code: 'NOT_FOUND' })
+    await expect(send[index]!(id)).rejects.toEqual(missing)
+  }
 })
 
 test('[API명세서 7-2] 어휘의 다른 답은 409, 없는 문제는 404, "모르겠어요"는 400이다', async () => {
