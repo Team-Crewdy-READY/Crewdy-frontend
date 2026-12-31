@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, beforeEach, expect, test } from 'vitest'
-import { submitWord } from '@/features/learning/api'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { openTodayWords, submitWord } from '@/features/learning/api'
 import { startScenario } from '@/mocks/scenarios'
 import { installMockServer } from '@/mocks/server'
 import { WordsPage } from './WordsPage'
@@ -23,7 +23,7 @@ const open = () =>
       <RouterProvider router={createMemoryRouter([{ path: '/', element: <WordsPage /> }])} />
     </QueryClientProvider>,
   )
-const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 /** 주소가 path로 끝나는 응답만 바꾼다 */
 function replace(path: string, change: (body: never) => Response) {
   const mockFetch = globalThis.fetch
@@ -128,4 +128,111 @@ test('[화면설계 3-6, 4장] 단어가 없으면 홈으로 보내고, 불러�
   globalThis.fetch = mockFetch
   press('다시 시도')
   expect(await screen.findByText('1 / 20')).toBeTruthy()
+})
+
+/** 첫 단어의 답을 보내는 사이에 세트가 바뀐다 */
+async function answerWhile(code: string, change: () => void) {
+  open()
+  await screen.findByText('1 / 20')
+  press(/^뜻 고르기|^이어 풀기/)
+  const mockFetch = globalThis.fetch
+  const sent: string[] = []
+  globalThis.fetch = async (input, init) => {
+    sent.push(String(input))
+    if (!String(input).endsWith('/answer')) return mockFetch(input, init)
+    change()
+    return Response.json({ code, message: '', fields: [] }, { status: 409 })
+  }
+  fireEvent.click(screen.getAllByRole('radio')[0]!)
+  press('정답 확인')
+  return sent
+}
+
+test('[API명세서 1-6] 어휘: 날짜가 바뀌었으면 알리고 오늘 단어의 카드부터 보인다', async () => {
+  const sent = await answerWhile('SET_CLOSED', () => startScenario('nextday'))
+  expect(await screen.findByText('날짜가 바뀌었어요')).toBeTruthy()
+  expect(screen.queryByRole('radio')).toBeNull()
+  press('오늘의 단어 열기')
+  expect(await screen.findByRole('heading', { name: '어휘' })).toBeTruthy()
+  // 새날의 단어는 오늘 세트를 연 다음에 부른다 (API명세서 7-2)
+  expect(sent.slice(1, 3)).toEqual(['/api/study/today', '/api/words/today'])
+  const { items } = await openTodayWords()
+  press(/^뜻 고르기/)
+  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(items[0]!.word)
+  expect(screen.getByRole<HTMLProgressElement>('progressbar').value).toBe(0)
+})
+
+test('[API명세서 1-6] 어휘: 열어 둔 단어가 숨겨졌으면 빠졌다고 알리고 다음 단어로 간다', async () => {
+  await answerWhile('QUESTION_HIDDEN', () => {
+    replace('/api/words/today', (body: { items: object[] }) => Response.json({ ...body, items: body.items.slice(1) }))
+  })
+  expect(await screen.findByText('빠진 단어예요')).toBeTruthy()
+  press('다음 단어')
+  expect(screen.getByRole('heading', { name: 'postpone' })).toBeTruthy()
+})
+
+test('[#164] 어휘: 마지막 남은 단어가 숨겨졌으면 알린 뒤 결과로 간다', async () => {
+  for (const { itemId } of (await openTodayWords()).items.slice(0, 9)) await submitWord({ itemId, choice: 'A', elapsedMs: null })
+  await answerWhile('QUESTION_HIDDEN', () => {
+    replace('/api/words/today', (body: { items: object[] }) => Response.json({ ...body, items: body.items.slice(0, 9) }))
+  })
+  expect(await screen.findByText('빠진 단어예요')).toBeTruthy()
+  press('다음 단어')
+  expect(screen.getByRole('heading', { name: '어휘 결과' })).toBeTruthy()
+  expect(screen.getByText('/ 9개', { exact: false })).toBeTruthy()
+})
+
+test.each(['200', 'ALREADY_ANSWERED', 'SET_CLOSED'])('[API명세서 7-2] 어휘: %s를 받으면 오늘 세트가 온 뒤에 단어를 부른다', async (code) => {
+  open()
+  await screen.findByText('1 / 20')
+  press(/^뜻 고르기/)
+  const mockFetch = globalThis.fetch
+  const sent: string[] = []
+  let release = () => {}
+  globalThis.fetch = async (input, init) => {
+    sent.push(String(input))
+    if (String(input).endsWith('/answer') && code !== '200') return Response.json({ code, message: '', fields: [] }, { status: 409 })
+    if (String(input).endsWith('/study/today')) await new Promise<void>((resolve) => { release = resolve })
+    return mockFetch(input, init)
+  }
+  fireEvent.click(screen.getAllByRole('radio')[0]!)
+  press('정답 확인')
+  await vi.waitFor(() => expect(sent).toContain('/api/study/today'))
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(sent).not.toContain('/api/words/today')
+  release()
+  await vi.waitFor(() => expect(sent).toContain('/api/words/today'))
+})
+
+test('[API명세서 1-6] 어휘: 날짜가 바뀐 뒤 새 단어를 못 받으면 어제 단어 대신 오류를 보이고, 다시 시도하면 연다', async () => {
+  let offline = false
+  const mockFetch = globalThis.fetch
+  globalThis.fetch = (input, init) => (offline && String(input).endsWith('/study/today') ? Promise.reject(new TypeError('offline')) : mockFetch(input, init))
+  await answerWhile('SET_CLOSED', () => {
+    offline = true
+    startScenario('nextday')
+  })
+  await screen.findByText('날짜가 바뀌었어요')
+  press('오늘의 단어 열기')
+  expect(await screen.findByText('단어 목록을 읽는 중 문제가 생겼어요.')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /^뜻 고르기|^이어 풀기/ })).toBeNull()
+  offline = false
+  press('다시 시도')
+  expect(await screen.findByRole('button', { name: /^뜻 고르기/ })).toBeTruthy()
+})
+
+test('[화면설계 3-6] 어휘: 마지막 답을 낸 뒤 새로 부르지 못해도 결과에 그 단어가 들어간다', async () => {
+  for (const { itemId } of (await openTodayWords()).items.slice(0, 9)) await submitWord({ itemId, choice: 'A', elapsedMs: null })
+  open()
+  await screen.findByText('1 / 20')
+  press(/^이어 풀기/)
+  const word = screen.getByRole('heading', { level: 2 }).textContent!
+  const mockFetch = globalThis.fetch
+  globalThis.fetch = (input, init) => (String(input).endsWith('/study/today') ? Promise.reject(new TypeError('offline')) : mockFetch(input, init))
+  fireEvent.click(screen.getAllByRole('radio')[0]!)
+  press('정답 확인')
+  expect(await screen.findByRole('heading', { name: '아쉬워요' })).toBeTruthy()
+  fireEvent.click(await screen.findByRole('button', { name: '결과 보기' }))
+  expect(await screen.findByRole('heading', { name: '어휘 결과' })).toBeTruthy()
+  expect(screen.getByText(word)).toBeTruthy()
 })

@@ -231,6 +231,17 @@ test('[#168 보안] 다른 탭에서 계정이 바뀌면 401이 없어도 앞사
   expect(queryClient.getQueryData(['draft'])).toBeUndefined()
 })
 
+test('[#168 보안] 채점한 뒤에 계정이 바뀌면 앞사람의 채점을 들고 있지 않고 화면을 새로 연다', async () => {
+  const { queryClient } = open('/study')
+  await pick(1)
+  await press(/^정답 확인/)
+  expect(await screen.findByText('해설')).toBeTruthy()
+  logInAs({ accountId: 2 })
+  await act(() => queryClient.invalidateQueries({ queryKey: ['me'] }))
+  expect(await screen.findByRole('button', { name: /^정답 확인/ })).toBeTruthy()
+  expect(screen.queryByText('해설')).toBeNull()
+})
+
 test('[#168 보안] 계정이 바뀐 채 목표를 저장해도 앞사람의 것을 지운다', async () => {
   const { queryClient } = open('/goal')
   await screen.findByRole('heading', { name: '목표 설정' })

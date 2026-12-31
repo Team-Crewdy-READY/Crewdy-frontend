@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
+import type { StudySet } from '@/features/learning/types'
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { StudyPage } from './StudyPage'
 
@@ -21,7 +22,9 @@ afterEach(() => {
   globalThis.fetch = realFetch
 })
 
-function open() {
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+function open(queryClient = newClient()) {
   const router = createMemoryRouter(
     [
       { path: '/', element: <h1>홈</h1> },
@@ -31,7 +34,7 @@ function open() {
     { initialEntries: ['/study'] },
   )
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
@@ -151,9 +154,13 @@ test('[D-061] 풀던 도중 23:45가 되면 종료 알림이 보이고, 고른 �
 })
 
 test('[D-054] 날짜가 바뀌면 알리고 오늘의 학습을 연다', async () => {
+  const { startScenario } = await import('@/mocks/scenarios')
   open()
   await pick('모르겠어요')
-  failNextAnswer(() => Promise.resolve(Response.json({ code: 'SET_CLOSED', message: '', fields: [] }, { status: 409 })))
+  failNextAnswer(async () => {
+    startScenario('nextday')
+    return Response.json({ code: 'SET_CLOSED', message: '', fields: [] }, { status: 409 })
+  })
   press('정답 확인')
   expect(await screen.findByText('날짜가 바뀌었어요')).toBeTruthy()
   press('오늘의 학습 열기')
@@ -195,4 +202,255 @@ test('[D03] 화면을 벗어난 시간은 푼 시간에 넣지 않는다', async
   await screen.findByRole('heading', { name: '아쉬워요' })
   const [, init] = fetchSpy.mock.calls.find(([input]) => String(input).endsWith('/answer'))!
   expect(JSON.parse(String(init!.body)).elapsedMs).toBe(8_000)
+})
+
+const solvedCount = async () => {
+  const set: StudySet = await (await fetch('/api/study/today', { method: 'POST' })).json()
+  return set.items.filter(({ result }) => result).length
+}
+
+test.each([
+  ['서버에 닿기 전에', 0],
+  ['저장한 뒤 응답만', 1],
+])('[API예시 T11] %s 끊겨도 같은 답을 다시 보내면 한 번만 세고, 새로고침해도 다음 문제부터다', async (_, savedCount) => {
+  open()
+  await pick('모르겠어요')
+  const mockFetch = globalThis.fetch
+  const sent: unknown[] = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    if (!String(input).endsWith('/answer')) return mockFetch(input, init)
+    sent.push(JSON.parse(String(init!.body)).choice)
+    if (sent.length > 1) return mockFetch(input, init)
+    if (savedCount) await mockFetch(input, init)
+    throw new TypeError('offline')
+  })
+  press('정답 확인')
+  expect((await screen.findByRole('alert')).textContent).toBe('답이 전해지지 않았어요. 고른 답은 그대로 있어요.')
+  expect(screen.queryByText('해설')).toBeNull()
+  expect(await solvedCount()).toBe(savedCount)
+  press('다시 보내기')
+  await screen.findByRole('heading', { name: '아쉬워요' })
+  expect(sent).toEqual(['DONT_KNOW', 'DONT_KNOW'])
+  expect(await solvedCount()).toBe(1)
+
+  // 새로고침: 앱이 들고 있던 것이 모두 사라진다
+  cleanup()
+  open()
+  expect(await screen.findByRole('region', { name: '문제 2' })).toBeTruthy()
+  expect(screen.getByRole<HTMLProgressElement>('progressbar').value).toBe(1)
+})
+
+/** L2가 앞의 다섯 문제를 풀고 여섯째(Q022, 정답 C)를 연다. 답을 낸 바로 뒤에 자정이 지난다 (검증시나리오 4장) */
+async function answerAtMidnight({ solved = 5, lost = false } = {}) {
+  const { startScenario } = await import('@/mocks/scenarios')
+  const { solve } = await import('@/mocks/study')
+  startScenario('l2')
+  solve(solved)
+  open()
+  await screen.findByRole('region', { name: `문제 ${solved + 1}` })
+  fireEvent.click(screen.getAllByRole('radio')[2]!)
+  const mockFetch = globalThis.fetch
+  let isLost = lost
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const response = await mockFetch(input, init)
+    if (!String(input).endsWith('/answer')) return response
+    if (isLost) {
+      isLost = false
+      throw new TypeError('offline')
+    }
+    startScenario('nextday')
+    return response
+  })
+  press('정답 확인')
+}
+
+test('[API예시 T12] 자정 전에 저장된 답을 자정 뒤에 다시 보내면 처음 채점을 보이고, 그다음에 오늘의 학습을 연다', async () => {
+  await answerAtMidnight({ lost: true })
+  await screen.findByRole('alert')
+  press('다시 보내기')
+  expect(await screen.findByRole('heading', { name: '정답이에요' })).toBeTruthy()
+  expect(screen.getByRole('region', { name: '문제 6' })).toBeTruthy()
+  expect(screen.getByRole<HTMLProgressElement>('progressbar').value).toBe(6)
+  press('다음 문제')
+  expect(screen.getByText('날짜가 바뀌었어요')).toBeTruthy()
+  press('오늘의 학습 열기')
+  expect(screen.getByRole('region', { name: '문제 1' })).toBeTruthy()
+  expect(screen.getByRole<HTMLProgressElement>('progressbar').max).toBe(18)
+})
+
+test('[D-054] 마지막 답을 낸 바로 뒤에 자정이 지나도 채점을 보인 다음 오늘의 학습을 연다', async () => {
+  await answerAtMidnight({ solved: 19 })
+  expect(await screen.findByRole('heading', { name: /정답이에요|아쉬워요/ })).toBeTruthy()
+  press('다음 문제')
+  expect(screen.getByText('날짜가 바뀌었어요')).toBeTruthy()
+})
+
+test('[API예시 T12] 자정이 지나 새 답을 내면 저장하지 않고 알린 뒤 01-14의 세트를 연다', async () => {
+  const { startScenario } = await import('@/mocks/scenarios')
+  startScenario('closed')
+  open()
+  await screen.findByRole('region', { name: '문제 7' })
+  await pick('모르겠어요')
+  press('정답 확인')
+  expect(await screen.findByText('날짜가 바뀌었어요')).toBeTruthy()
+  expect(screen.queryByText('해설')).toBeNull()
+  press('오늘의 학습 열기')
+  expect(screen.getByRole('region', { name: '문제 1' })).toBeTruthy()
+  expect(await solvedCount()).toBe(0)
+})
+
+test('[#164] 자정 전에 낸 답과 다른 답을 자정 뒤에 보내면 날짜가 바뀌었다고 알린다', async () => {
+  const { startScenario } = await import('@/mocks/scenarios')
+  open()
+  await pick('모르겠어요')
+  failNextAnswer(async () => {
+    startScenario('nextday')
+    return Response.json({ code: 'ALREADY_ANSWERED', message: '', fields: [] }, { status: 409 })
+  })
+  press('정답 확인')
+  expect(await screen.findByText('날짜가 바뀌었어요')).toBeTruthy()
+})
+
+test('[API예시 T13] 열어 둔 문제가 숨겨졌으면 빠졌다고 알리고 다음 문제로 간다', async () => {
+  open()
+  const sentence = (await screen.findByRole('heading', { level: 2 })).textContent
+  await pick('모르겠어요')
+  // 남은 문제의 번호는 그대로다. 가짜 서버의 세트를 줄이면 번호가 다시 매겨져 응답에서 뺀다
+  const mockFetch = globalThis.fetch
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    if (String(input).endsWith('/answer')) return Response.json({ code: 'QUESTION_HIDDEN', message: '', fields: [] }, { status: 409 })
+    const response = await mockFetch(input, init)
+    if (!String(input).endsWith('/study/today')) return response
+    const set: StudySet = await response.json()
+    return Response.json({ ...set, items: set.items.slice(1) })
+  })
+  press('정답 확인')
+  expect(await screen.findByText('빠진 문제예요')).toBeTruthy()
+  press('다음 문제')
+  expect(screen.getByRole('region', { name: '문제 1' })).toBeTruthy()
+  expect(screen.getByRole('heading', { level: 2 }).textContent).not.toBe(sentence)
+  expect(screen.getByRole<HTMLProgressElement>('progressbar').max).toBe(19)
+  expect(screen.queryByRole('radio', { checked: true })).toBeNull()
+})
+
+test('[#164] 답을 내기 전에 부른 세트가 늦게 와도 채점한 상태를 덮지 않는다', async () => {
+  const queryClient = newClient()
+  open(queryClient)
+  await pick('모르겠어요')
+  const mockFetch = globalThis.fetch
+  let release = () => {}
+  vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async (input, init) => {
+    const old = await mockFetch(input, init)
+    await new Promise<void>((resolve) => { release = resolve })
+    return old
+  })
+  void queryClient.invalidateQueries({ queryKey: ['study', 'today'] })
+  press('정답 확인')
+  await screen.findByRole('heading', { name: '아쉬워요' })
+  const solved = () => expect(queryClient.getQueryData<StudySet>(['study', 'today'])!.items[0]!.result).not.toBeNull()
+  await vi.waitFor(solved)
+  release()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  solved()
+  press('다음 문제')
+  expect(screen.getByRole('region', { name: '문제 2' })).toBeTruthy()
+  expect(screen.getByRole<HTMLProgressElement>('progressbar').value).toBe(1)
+})
+
+test('[API예시 T12] 다시 보내기 전에 다음 날의 세트가 와도 풀던 문제와 고른 답이 남는다', async () => {
+  const { startScenario } = await import('@/mocks/scenarios')
+  const { solve } = await import('@/mocks/study')
+  startScenario('l2')
+  solve(5)
+  const queryClient = newClient()
+  open(queryClient)
+  await screen.findByRole('region', { name: '문제 6' })
+  fireEvent.click(screen.getAllByRole('radio')[2]!)
+  failNextAnswer(() => Promise.reject(new TypeError('offline')))
+  press('정답 확인')
+  await screen.findByRole('alert')
+  startScenario('nextday')
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: ['study', 'today'] })
+    // 새 세트로 화면을 다시 그릴 때까지 기다린다
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  expect(queryClient.getQueryData<StudySet>(['study', 'today'])!.date).toBe('2027-01-14')
+  expect(screen.getByRole('region', { name: '문제 6' })).toBeTruthy()
+  expect(screen.getAllByRole<HTMLInputElement>('radio')[2]!.checked).toBe(true)
+  expect(screen.getByRole('button', { name: '다시 보내기' })).toBeTruthy()
+})
+
+test('[화면설계 2-2] 마지막 남은 문제가 숨겨졌으면 알린 뒤 오늘 결과로 간다', async () => {
+  const { solve, todaySet } = await import('@/mocks/study')
+  solve(19)
+  open()
+  await pick('모르겠어요')
+  failNextAnswer(async () => {
+    todaySet.questionIds = todaySet.questionIds.slice(0, 19)
+    return Response.json({ code: 'QUESTION_HIDDEN', message: '', fields: [] }, { status: 409 })
+  })
+  press('정답 확인')
+  expect(await screen.findByText('빠진 문제예요')).toBeTruthy()
+  press('다음 문제')
+  expect(await screen.findByRole('heading', { name: '오늘 결과' })).toBeTruthy()
+})
+
+test('[API명세서 1-6] 이미 낸 답을 다시 불러오다가 끊겨도 [다시 보내기]로 처음 채점을 본다', async () => {
+  open()
+  await pick('모르겠어요')
+  const mockFetch = globalThis.fetch
+  await mockFetch('/api/study/items/1001/answer', { method: 'POST', body: JSON.stringify({ choice: 'A', elapsedMs: null }) })
+  let offline = true
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
+    offline && String(input).endsWith('/today') ? Promise.reject(new TypeError('offline')) : mockFetch(input, init),
+  )
+  press('정답 확인')
+  expect(await screen.findByRole('alert')).toBeTruthy()
+  expect(screen.queryByText('해설')).toBeNull()
+  offline = false
+  press('다시 보내기')
+  expect((await screen.findAllByRole('listitem'))[0]!.textContent).toMatch(/^A.*내가 고른 답$/)
+})
+
+test('[API명세서 1-6] 날짜가 바뀐 뒤 새 세트를 못 받으면 어제 문제 대신 오류를 보이고, 다시 시도하면 연다', async () => {
+  const { startScenario } = await import('@/mocks/scenarios')
+  startScenario('closed')
+  open()
+  await screen.findByRole('region', { name: '문제 7' })
+  await pick('모르겠어요')
+  const mockFetch = globalThis.fetch
+  let offline = true
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
+    offline && String(input).endsWith('/study/today') ? Promise.reject(new TypeError('offline')) : mockFetch(input, init),
+  )
+  press('정답 확인')
+  await screen.findByText('날짜가 바뀌었어요')
+  press('오늘의 학습 열기')
+  expect((await screen.findByRole('alert')).textContent).toContain('불러오지 못했어요')
+  expect(screen.queryByRole('radio')).toBeNull()
+  offline = false
+  press('다시 시도')
+  expect(await screen.findByRole('region', { name: '문제 1' })).toBeTruthy()
+  expect(screen.getByRole<HTMLProgressElement>('progressbar').max).toBe(18)
+})
+
+test('[API명세서 1-6] 날짜가 바뀐 뒤 새 세트를 못 받았어도 [오늘의 학습 열기]를 누르면 다시 부른다', async () => {
+  const { startScenario } = await import('@/mocks/scenarios')
+  startScenario('closed')
+  open()
+  await screen.findByRole('region', { name: '문제 7' })
+  await pick('모르겠어요')
+  const mockFetch = globalThis.fetch
+  let offline = true
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
+    offline && String(input).endsWith('/study/today') ? Promise.reject(new TypeError('offline')) : mockFetch(input, init),
+  )
+  press('정답 확인')
+  await screen.findByText('날짜가 바뀌었어요')
+  offline = false
+  press('오늘의 학습 열기')
+  expect(await screen.findByRole('region', { name: '문제 1' })).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByRole<HTMLProgressElement>('progressbar').max).toBe(18)
 })

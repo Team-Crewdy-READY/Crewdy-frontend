@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { routes } from '@/app/routes'
 import { topCauseText } from '@/features/learning/causes'
 import type { StudySet } from '@/features/learning/types'
+import { analysisMock } from '@/mocks/analysis'
 import { installMockServer } from '@/mocks/server'
 
 const realFetch = globalThis.fetch
@@ -130,6 +131,17 @@ test('[인수 조건 26] 정해진 문장이면 "기본 분석"이고 "AI 분석
   open('fallback')
   const text = await card('1월 13일 학습 분석')
   expect(text).toMatch(/기본 분석예시.*AI 대신 정해진 문장으로 보여 드려요/)
+  expect(text).not.toContain('AI 분석')
+})
+
+test('[검증시나리오 7장] 기다리던 분석이 FALLBACK으로 오면 정해진 문장으로 바뀐다', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  open('pending')
+  expect(await screen.findByText('분석하고 있어요')).toBeTruthy()
+  Object.assign(analysisMock, { kind: 'RULE', pendingLeft: 0 })
+  await act(() => vi.advanceTimersByTimeAsync(2_500))
+  const text = await card('1월 13일 학습 분석')
+  expect(text).toContain('기본 분석')
   expect(text).not.toContain('AI 분석')
 })
 

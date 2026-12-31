@@ -23,7 +23,8 @@ export function ReviewsPage() {
   const reviews = useTodayReviews(study.isSuccess)
   const submitReview = useSubmitReview()
   // 낸 문제는 목록에서 빠지므로 시작할 때의 목록을 들고 푼다
-  const [solving, setSolving] = useState<{ items: ReviewItem[]; index: number; done: number } | null>(null)
+  const [solving, setSolving] = useState<{ items: ReviewItem[]; index: number; done: number; hidden?: boolean } | null>(null)
+  // 오늘 하나라도 풀었다. 목록이 비었을 때 마친 것과 처음부터 없는 것을 나눈다
   const [finished, setFinished] = useState(false)
   const [listChanged, setListChanged] = useState(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -48,10 +49,16 @@ export function ReviewsPage() {
   async function submit({ reviewId, round }: ReviewItem, choice: Choice, elapsedMs: number | null) {
     try {
       const result = await submitReview.mutateAsync({ reviewId, round, choice, elapsedMs })
+      setFinished(true)
       // 보내는 동안 나갔으면 다시 열지 않는다
       setSolving((now) => now && { ...now, done: now.index + 1 })
       return result
     } catch (error) {
+      // 연 뒤에 숨겨졌다. 알리고 다음 문제로 간다 (API명세서 1-6)
+      if (error instanceof ApiError && error.code === 'QUESTION_HIDDEN') {
+        setSolving((now) => now && { ...now, hidden: true })
+        throw error
+      }
       // 이미 낸 답이거나 회차가 바뀌었다. 다시 보내도 받지 않으므로 새로 받은 목록으로 돌아간다 (API명세서 4-2)
       if (error instanceof ApiError && error.status === 409) {
         setListChanged(true)
@@ -63,8 +70,16 @@ export function ReviewsPage() {
 
   const item = solving?.items[solving.index]
   if (solving && item) {
-    const { items, index, done } = solving
+    const { items, index, done, hidden } = solving
     const isLast = index + 1 === items.length
+    if (hidden) {
+      const skip = () => setSolving(isLast ? null : { items: items.filter((one) => one !== item), index, done })
+      return (
+        <SolvingFrame label="오답 복습" title="오늘 복습" onExit={() => setSolving(null)} progress={{ done, total: items.length }}>
+          <EmptyState message="빠진 문제예요" action={<Button onClick={skip}>다음 문제</Button>} />
+        </SolvingFrame>
+      )
+    }
     return (
       <SolvingFrame label="오답 복습" title="오늘 복습" onExit={() => setSolving(null)} progress={{ done, total: items.length }}>
         <p className="text-small text-muted">빈칸에 들어갈 가장 알맞은 표현을 선택해 주세요.</p>
@@ -77,10 +92,7 @@ export function ReviewsPage() {
           date={null}
           number={index + 1}
           onSubmit={(choice, elapsedMs) => submit(item, choice, elapsedMs)}
-          onNext={() => {
-            setFinished(isLast)
-            setSolving(isLast ? null : { items, index: index + 1, done })
-          }}
+          onNext={() => setSolving(isLast ? null : { items, index: index + 1, done })}
         />
       </SolvingFrame>
     )
