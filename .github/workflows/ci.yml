@@ -78,8 +78,8 @@ jobs:
           for f in questions wordList; do
             grep -ohP "(explanation|example): '\K[^'\\\\]{10,}(?=')" "src/mocks/$f.ts" > "$RUNNER_TEMP/$f.txt" || true
             [ "$(wc -l < "$RUNNER_TEMP/$f.txt")" -ge 10 ] || { echo "::error::$f.ts에서 견줄 가짜 데이터를 찾지 못함 — 검사를 고쳐야 한다"; exit 1; }
-            if grep -rlFf "$RUNNER_TEMP/$f.txt" dist; then echo "::error::실서버 빌드에 $f.ts의 가짜 데이터가 들어 있다"; exit 1; fi
           done
+          bash deploy/check-dist.sh .   # 배포할 때와 같은 검사
           echo "가짜 데이터 없음"
       - if: steps.detect.outputs.exists == 'true'
         name: 가짜 데이터 빌드도 되는지, 비밀값이 없는지 (Vercel이 쓴다)

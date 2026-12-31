@@ -13,7 +13,9 @@ errors=$(mktemp)
 trap 'rm -f "$errors"' EXIT
 aws_quiet() {
   aws "$@" >/dev/null 2>"$errors" && return 0
-  echo "AWS 오류 $(grep -oE '\([A-Za-z.]+\)' "$errors" | head -n 1)" >&2
+  local code
+  code=$(grep -oE '\([A-Za-z.]+\)' "$errors" | head -n 1) || true
+  echo "AWS 오류 ${code:-(코드 없음. 연결을 확인하세요)}" >&2
   return 1
 }
 target="s3://$WEB_BUCKET"
