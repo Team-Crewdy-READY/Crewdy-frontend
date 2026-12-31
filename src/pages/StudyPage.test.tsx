@@ -154,9 +154,13 @@ test('[D-061] 풀던 도중 23:45가 되면 종료 알림이 보이고, 고른 �
 })
 
 test('[D-054] 날짜가 바뀌면 알리고 오늘의 학습을 연다', async () => {
+  const { startScenario } = await import('@/mocks/scenarios')
   open()
   await pick('모르겠어요')
-  failNextAnswer(() => Promise.resolve(Response.json({ code: 'SET_CLOSED', message: '', fields: [] }, { status: 409 })))
+  failNextAnswer(async () => {
+    startScenario('nextday')
+    return Response.json({ code: 'SET_CLOSED', message: '', fields: [] }, { status: 409 })
+  })
   press('정답 확인')
   expect(await screen.findByText('날짜가 바뀌었어요')).toBeTruthy()
   press('오늘의 학습 열기')
@@ -343,9 +347,11 @@ test('[#164] 답을 내기 전에 부른 세트가 늦게 와도 채점한 상�
   void queryClient.invalidateQueries({ queryKey: ['study', 'today'] })
   press('정답 확인')
   await screen.findByRole('heading', { name: '아쉬워요' })
+  const solved = () => expect(queryClient.getQueryData<StudySet>(['study', 'today'])!.items[0]!.result).not.toBeNull()
+  await vi.waitFor(solved)
   release()
   await new Promise((resolve) => setTimeout(resolve, 20))
-  expect(queryClient.getQueryData<StudySet>(['study', 'today'])!.items[0]!.result).not.toBeNull()
+  solved()
   press('다음 문제')
   expect(screen.getByRole('region', { name: '문제 2' })).toBeTruthy()
   expect(screen.getByRole<HTMLProgressElement>('progressbar').value).toBe(1)
@@ -405,4 +411,46 @@ test('[API명세서 1-6] 이미 낸 답을 다시 불러오다가 끊겨도 [다
   offline = false
   press('다시 보내기')
   expect((await screen.findAllByRole('listitem'))[0]!.textContent).toMatch(/^A.*내가 고른 답$/)
+})
+
+test('[API명세서 1-6] 날짜가 바뀐 뒤 새 세트를 못 받으면 어제 문제 대신 오류를 보이고, 다시 시도하면 연다', async () => {
+  const { startScenario } = await import('@/mocks/scenarios')
+  startScenario('closed')
+  open()
+  await screen.findByRole('region', { name: '문제 7' })
+  await pick('모르겠어요')
+  const mockFetch = globalThis.fetch
+  let offline = true
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
+    offline && String(input).endsWith('/study/today') ? Promise.reject(new TypeError('offline')) : mockFetch(input, init),
+  )
+  press('정답 확인')
+  await screen.findByText('날짜가 바뀌었어요')
+  press('오늘의 학습 열기')
+  expect((await screen.findByRole('alert')).textContent).toContain('불러오지 못했어요')
+  expect(screen.queryByRole('radio')).toBeNull()
+  offline = false
+  press('다시 시도')
+  expect(await screen.findByRole('region', { name: '문제 1' })).toBeTruthy()
+  expect(screen.getByRole<HTMLProgressElement>('progressbar').max).toBe(18)
+})
+
+test('[API명세서 1-6] 날짜가 바뀐 뒤 새 세트를 못 받았어도 [오늘의 학습 열기]를 누르면 다시 부른다', async () => {
+  const { startScenario } = await import('@/mocks/scenarios')
+  startScenario('closed')
+  open()
+  await screen.findByRole('region', { name: '문제 7' })
+  await pick('모르겠어요')
+  const mockFetch = globalThis.fetch
+  let offline = true
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
+    offline && String(input).endsWith('/study/today') ? Promise.reject(new TypeError('offline')) : mockFetch(input, init),
+  )
+  press('정답 확인')
+  await screen.findByText('날짜가 바뀌었어요')
+  offline = false
+  press('오늘의 학습 열기')
+  expect(await screen.findByRole('region', { name: '문제 1' })).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByRole<HTMLProgressElement>('progressbar').max).toBe(18)
 })

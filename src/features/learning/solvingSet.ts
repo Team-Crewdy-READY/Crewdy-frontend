@@ -19,6 +19,7 @@ export function useSolvingSet<Item extends { itemId: number; result: object | nu
   const [held, setHeld] = useState<SolvingSet<Item> | null>(null)
   // 채점하면 "안 푼 첫 문제"가 바뀐다. 다음을 누를 때까지 풀던 문제에 머문다
   const [currentId, setCurrentId] = useState<number | null>(null)
+  const [closedDate, setClosedDate] = useState<string | null>(null)
   const [stopped, setStopped] = useState<'SET_CLOSED' | 'QUESTION_HIDDEN' | null>(null)
 
   // 로그인이 끝나 조회 결과를 지웠으면 들고 있던 것도 보이지 않는다
@@ -26,11 +27,25 @@ export function useSolvingSet<Item extends { itemId: number; result: object | nu
   const item = set?.items.find(({ itemId }) => itemId === currentId) ?? set?.items.find(({ result }) => !result)
   const findNext = (from = set) => from?.items.find(({ itemId, result }) => !result && itemId !== item?.itemId)
 
+  /** 날짜가 바뀌어 닫힌 세트인데 새 세트를 아직 못 받았다. 이 세트를 다시 열지 않는다 */
+  const isClosed = latest !== undefined && latest.date === closedDate
+
+  function close() {
+    setClosedDate(set?.date ?? null)
+    setStopped('SET_CLOSED')
+  }
+
   /** 그 문제를 연다. null이면 안 푼 첫 문제다 */
   function open(itemId: number | null) {
     setHeld(null)
     setStopped(null)
     setCurrentId(itemId)
+  }
+
+  /** 날짜가 바뀐 것을 본 뒤 새 세트를 연다. 아직 없으면 다시 부른다 */
+  async function reopen() {
+    if (isClosed) await reload()
+    open(null)
   }
 
   async function submit(itemId: number, send: () => Promise<NonNullable<Item['result']>>): Promise<NonNullable<Item['result']>> {
@@ -44,7 +59,7 @@ export function useSolvingSet<Item extends { itemId: number; result: object | nu
       // 답은 저장됐는데 응답만 끊겼다. 처음 낸 답과 채점을 보인다
       const now = code === 'ALREADY_ANSWERED' ? (await reload()).data : undefined
       const saved = now?.items.find((one) => one.itemId === itemId)?.result
-      if (code === 'SET_CLOSED' || (now && now.date !== set?.date)) setStopped('SET_CLOSED')
+      if (code === 'SET_CLOSED' || (now && now.date !== set?.date)) close()
       if (code === 'QUESTION_HIDDEN') setStopped(code)
       if (!saved) throw error
       graded = saved
@@ -56,7 +71,7 @@ export function useSolvingSet<Item extends { itemId: number; result: object | nu
   /** 다음 문제를 연다. 남은 문제가 없으면 false */
   function next() {
     if (held && latest && held.date !== latest.date) {
-      setStopped('SET_CLOSED')
+      close()
       return true
     }
     const nextItem = findNext(latest)
@@ -64,5 +79,5 @@ export function useSolvingSet<Item extends { itemId: number; result: object | nu
     return nextItem !== undefined
   }
 
-  return { date: set?.date, items: set?.items, item, isLast: !findNext(), stopped, open, submit, next }
+  return { date: set?.date, items: set?.items, item, isLast: !findNext(), stopped, isClosed, open, reopen, submit, next }
 }

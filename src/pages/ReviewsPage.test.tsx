@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import { getTodayReviews, submitReview } from '@/features/learning/api'
+import type { TodayReviews } from '@/features/learning/types'
 import { ReviewsPage } from './ReviewsPage'
 
 const realFetch = globalThis.fetch
@@ -126,20 +127,59 @@ test('[API명세서 1-6] 답은 저장됐는데 응답만 끊기면, 다른 답�
   expect(await screen.findByText('4개')).toBeTruthy()
 })
 
-test('[API명세서 1-6] 열어 둔 복습 문제가 숨겨졌으면 빠졌다고 알리고 목록을 새로 불러온다', async () => {
+/** 지금 연 복습 문제를 숨긴다. 답은 409이고 새 목록에서도 빠진다 */
+function hideCurrent(reviewId: number) {
+  const mockFetch = globalThis.fetch
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    if (String(input).endsWith(`/${reviewId}/answer`)) return Response.json({ code: 'QUESTION_HIDDEN', message: '', fields: [] }, { status: 409 })
+    const response = await mockFetch(input, init)
+    if (!String(input).endsWith('/reviews/today')) return response
+    const body: TodayReviews = await response.json()
+    return Response.json({ ...body, restCount: 0, items: body.items.filter((item) => item.reviewId !== reviewId) })
+  })
+}
+
+test('[API명세서 1-6] 열어 둔 복습 문제가 숨겨졌으면 빠졌다고 알리고 다음 문제로 간다', async () => {
   await open('l2')
   await screen.findByText('5개')
   press('오늘 복습 다시 풀기')
-  const mockFetch = globalThis.fetch
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    if (String(input).endsWith('/answer')) return Response.json({ code: 'QUESTION_HIDDEN', message: '', fields: [] }, { status: 409 })
-    const response = await mockFetch(input, init)
-    if (!String(input).endsWith('/reviews/today')) return response
-    const body = await response.json()
-    return Response.json({ ...body, items: body.items.slice(1) })
-  })
+  const sentence = screen.getByRole('heading', { level: 2 }).textContent
+  hideCurrent(20130)
   fireEvent.click(screen.getByRole('radio', { name: '모르겠어요' }))
   press('정답 확인')
-  expect(await screen.findByText('빠진 문제예요. 복습 목록을 새로 불러왔어요.')).toBeTruthy()
-  expect(screen.getByText('4개')).toBeTruthy()
+  expect(await screen.findByText('빠진 문제예요')).toBeTruthy()
+  press('다음 문제')
+  expect(screen.getByRole('region', { name: '문제 1' })).toBeTruthy()
+  expect(screen.getByRole('heading', { level: 2 }).textContent).not.toBe(sentence)
+  expect(screen.getByRole<HTMLProgressElement>('progressbar').max).toBe(4)
+  await solve('모르겠어요')
+  expect(screen.getByRole<HTMLProgressElement>('progressbar').value).toBe(1)
+})
+
+test('[화면설계 2-2] 마지막 복습 문제가 숨겨져도 푼 것이 있으면 복습을 마쳤다고 보인다', async () => {
+  await open('l2')
+  await screen.findByText('5개')
+  press('오늘 복습 다시 풀기')
+  hideCurrent(20103)
+  for (let i = 0; i < 4; i++) {
+    await solve('모르겠어요')
+    press('다음 문제')
+  }
+  fireEvent.click(screen.getByRole('radio', { name: '모르겠어요' }))
+  press('정답 확인')
+  expect(await screen.findByText('빠진 문제예요')).toBeTruthy()
+  press('다음 문제')
+  expect(await screen.findByText('오늘 복습을 마쳤어요')).toBeTruthy()
+})
+
+test('[API명세서 1-6] 복습 문제가 숨겨졌을 때 나가면 새로 부른 목록을 보인다', async () => {
+  await open('l2')
+  await screen.findByText('5개')
+  press('오늘 복습 다시 풀기')
+  hideCurrent(20130)
+  fireEvent.click(screen.getByRole('radio', { name: '모르겠어요' }))
+  press('정답 확인')
+  await screen.findByText('빠진 문제예요')
+  press('나가기')
+  expect(await screen.findByText('4개')).toBeTruthy()
 })

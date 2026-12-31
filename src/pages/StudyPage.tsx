@@ -15,7 +15,7 @@ export function StudyPage() {
   const study = useTodayStudy()
   const submitAnswer = useSubmitAnswer()
   const set = study.data && { date: study.data.date, items: study.data.items.filter((one) => !one.excluded) }
-  const { date, items, item, stopped, open, submit, next } = useSolvingSet(set, async () => ({ data: (await study.refetch()).data }))
+  const { date, items, item, stopped, isClosed, reopen, submit, next } = useSolvingSet(set, async () => ({ data: (await study.refetch()).data }))
   // 풀 문제가 남지 않았으면 되살릴 답도 없다
   useDropDraft(items !== undefined && !item)
 
@@ -24,10 +24,10 @@ export function StudyPage() {
   }
 
   function content() {
-    if (stopped === 'SET_CLOSED') return <EmptyState message="날짜가 바뀌었어요" action={<Button onClick={() => open(null)}>오늘의 학습 열기</Button>} />
+    if (stopped === 'SET_CLOSED') return <EmptyState message="날짜가 바뀌었어요" action={<Button pending={study.isFetching} onClick={reopen}>오늘의 학습 열기</Button>} />
     if (stopped === 'QUESTION_HIDDEN') return <EmptyState message="빠진 문제예요" action={<Button onClick={goNext}>다음 문제</Button>} />
-    if (study.isPending) return <LoadingState />
-    if (!date || !items) return <ErrorState onRetry={() => study.refetch()} />
+    if (study.isPending || (isClosed && study.isFetching)) return <LoadingState />
+    if (!date || !items || isClosed) return <ErrorState onRetry={() => study.refetch()} />
     if (items.length === 0) {
       return <EmptyState message="오늘 풀 새 문제가 없어요" action={<Button onClick={() => navigate('/reviews')}>복습으로 가기</Button>} />
     }

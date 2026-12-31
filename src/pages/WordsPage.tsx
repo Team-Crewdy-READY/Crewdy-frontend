@@ -29,7 +29,9 @@ export function WordsPage() {
     if (screen !== 'quiz') titleRef.current?.focus()
   }, [screen])
 
-  const { date, items = [], item, isLast, stopped, open, submit, next } = useSolvingSet(test.data, test.refetch)
+  // 새날의 단어는 오늘 세트를 연 다음에 부른다 (API명세서 7-2)
+  const reload = async () => ((await study.refetch()).isError ? { data: test.data } : test.refetch())
+  const { date, items = [], item, isLast, stopped, isClosed, open, reopen, submit, next } = useSolvingSet(test.data, reload)
 
   // 풀던 중에 로그인이 끝났으면 단어가 온 뒤 이어서 연다
   const resumed = useResumedQuestion()
@@ -52,11 +54,15 @@ export function WordsPage() {
     open(null)
     setScreen(to)
   }
+  const showToday = async () => {
+    await reopen()
+    setScreen('cards')
+  }
   const goNext = () => {
     if (!next()) leave('result')
   }
   if (screen === 'quiz' && stopped === 'SET_CLOSED') {
-    return <EmptyState message="날짜가 바뀌었어요" action={<Button onClick={() => leave('cards')}>오늘의 단어 열기</Button>} />
+    return <EmptyState message="날짜가 바뀌었어요" action={<Button pending={study.isFetching || test.isFetching} onClick={showToday}>오늘의 단어 열기</Button>} />
   }
   if (screen === 'quiz' && stopped === 'QUESTION_HIDDEN') {
     return <EmptyState message="빠진 단어예요" action={<Button onClick={goNext}>다음 단어</Button>} />
@@ -130,7 +136,14 @@ export function WordsPage() {
         </div>
       )
     }
-    if (!test.data || !words.data) {
+    if (isClosed && !study.isFetching && !test.isFetching) {
+      return (
+        <div className={`${card} px-4`}>
+          <ErrorState message="단어 목록을 읽는 중 문제가 생겼어요." onRetry={reload} />
+        </div>
+      )
+    }
+    if (!test.data || !words.data || isClosed) {
       return (
         <div className={card}>
           <LoadingState />
