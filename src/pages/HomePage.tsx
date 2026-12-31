@@ -9,6 +9,7 @@ import { PlanCard } from '@/features/learning/PlanCard'
 import { useProgress, useTodayStudy } from '@/features/learning/queries'
 import { ReasonCard } from '@/features/learning/ReasonCard'
 import { TodayCard } from '@/features/learning/TodayCard'
+import { Button } from '@/shared/ui/Button'
 
 export function HomePage() {
   const me = useMe().data
@@ -27,9 +28,14 @@ function Home({ name, goal, today }: { name: string; goal: Goal; today: string }
     <div className="flex flex-col gap-4 break-keep">
       <h1 className="sr-only">홈</h1>
       <ClosingNotice />
-      <p className="text-title">
-        {name}님, {count > 0 ? `오늘은 ${count}문제예요` : '안녕하세요'}
-      </p>
+      <div className="flex items-start justify-between gap-4">
+        <p className="min-w-0 text-title wrap-anywhere">
+          {name}님, {count > 0 ? `오늘은 ${count}문제예요` : '안녕하세요'}
+        </p>
+        <Button variant="secondary" className="shrink-0" onClick={() => navigate('/me')}>
+          내 정보
+        </Button>
+      </div>
       <GoalSummary goal={goal} today={today} onEdit={() => navigate('/goal')} />
       <TodayCard />
       <PlanCard studyDates={studyDates} />

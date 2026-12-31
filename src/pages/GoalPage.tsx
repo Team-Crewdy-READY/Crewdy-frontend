@@ -8,9 +8,7 @@ import type { StudySet } from '@/features/learning/types'
 import { WeekPlan } from '@/features/learning/WeekPlan'
 import { Button } from '@/shared/ui/Button'
 import { ErrorState } from '@/shared/ui/ErrorState'
-
-/** 저장하면 화면이 바뀌므로 화면 읽기 프로그램이 새 제목부터 읽게 한다. */
-const focusOnShow = (heading: HTMLHeadingElement | null) => heading?.focus()
+import { focusOnShow } from '@/shared/ui/focusOnShow'
 
 export function GoalPage() {
   const navigate = useNavigate()

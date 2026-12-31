@@ -13,6 +13,9 @@ export const me: Me = {
   demo: false,
 }
 
+/** 관리자는 학습자와 다른 계정이고 목표가 없다 */
+export const getMockMe = (): Me => (me.role === 'LEARNER' ? me : { ...me, accountId: 9, name: '박관리', goal: null })
+
 export const dayFromToday = (days: number) => new Date(Date.parse(me.today) + days * 86_400_000).toISOString().slice(0, 10)
 
 function saveGoal(changes: Partial<Goal>): Me {
@@ -40,6 +43,7 @@ function saveGoal(changes: Partial<Goal>): Me {
 }
 
 export const accountHandlers: MockHandler[] = [
-  { method: 'GET', path: '/api/me', handle: () => me },
+  { method: 'GET', path: '/api/me', handle: getMockMe },
   { method: 'PUT', path: '/api/me/goal', handle: ({ body }) => saveGoal(body as Partial<Goal>) },
+  { method: 'PUT', path: '/api/me/ai-consent', handle: ({ body }) => Object.assign(me, { aiConsent: (body as { aiConsent: boolean }).aiConsent }) },
 ]

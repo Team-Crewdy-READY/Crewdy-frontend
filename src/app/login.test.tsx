@@ -17,7 +17,7 @@ const loggedOut = () => reply(401, 'UNAUTHENTICATED')
 const logOut = () => { intercept = () => loggedOut() }
 const logInAs = (change: Record<string, unknown> = {}) => {
   me = { ...me, ...change }
-  intercept = (path) => (path === '/api/me' ? Response.json(me) : null)
+  intercept = (path) => (path === '/api/me' || path === '/api/auth/login' ? Response.json(me) : null)
 }
 
 beforeEach(async () => {
@@ -61,7 +61,13 @@ function open(path: string, state?: unknown) {
 const pick = async (index: number) => fireEvent.click((await screen.findAllByRole('radio'))[index]!)
 const press = async (name: string | RegExp) => fireEvent.click(await screen.findByRole('button', { name }))
 const checked = async () => (await screen.findAllByRole<HTMLInputElement>('radio')).findIndex((radio) => radio.checked)
-const loginScreen = () => screen.findByRole('heading', { name: '다시 로그인해 주세요' })
+const loginScreen = () => screen.findByRole('heading', { name: '로그인' })
+/** 로그인 화면의 양식을 채우고 누른다. 답은 intercept가 정한다 */
+async function submitLogin() {
+  fireEvent.change(await screen.findByLabelText('이메일'), { target: { value: 'learner@example.com' } })
+  fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: 'fake-password' } })
+  await press('로그인')
+}
 const answerOf = (path: RegExp) => sent.filter((one) => path.test(one.path)).at(-1)?.body
 
 /** 답을 고르고 [정답 확인]을 눌렀더니 로그인이 끝나 있었다 */
@@ -84,9 +90,9 @@ test('[API명세서 1-6] 여러 요청이 함께 401이어도 로그인 화면�
   expect(navigate).toHaveBeenCalledTimes(1)
 
   sent = []
-  await press('다시 시도')
-  expect((await screen.findByRole('alert')).textContent).toBe('아직 로그인되지 않았어요.')
-  expect(sent.map(({ path }) => path)).toEqual(['/api/me'])
+  await submitLogin()
+  expect((await screen.findByRole('alert')).textContent).toContain('로그인하지 못했어요')
+  expect(sent.map(({ path }) => path)).toEqual(['/api/auth/login'])
   expect(navigate).toHaveBeenCalledTimes(1)
   expect(router.state.location.pathname).toBe('/login')
 })
@@ -99,10 +105,11 @@ test('[API명세서 1-6] 처음부터 로그인하지 않았으면 로그인 화
   const { router } = open('/progress?tab=1')
   await loginScreen()
   observer.disconnect()
+  expect(screen.queryByText(/보던 화면으로/)).toBeNull()
   expect(alerts).not.toHaveBeenCalled()
   expect(router.state.location.search).toBe('')
   logInAs()
-  await press('다시 시도')
+  await submitLogin()
   expect(await screen.findByRole('heading', { name: '내 학습 현황' })).toBeTruthy()
   expect(router.state.location.search).toBe('?tab=1')
 })
@@ -125,7 +132,7 @@ test('[API명세서 1-6] 오늘의 학습: 같은 계정이면 고르던 답이 
   await expireWhileSolving()
   sent = []
   logInAs()
-  await press('다시 시도')
+  await submitLogin()
   expect(await checked()).toBe(1)
   expect(router.state.location.pathname).toBe('/study')
   expect(answerOf(/answer$/)).toBeUndefined()
@@ -135,7 +142,7 @@ test('[API명세서 1-6] 오늘의 학습: 같은 계정이면 고르던 답이 
   await press(/^정답 확인/)
   await loginScreen()
   logInAs()
-  await press('다시 시도')
+  await submitLogin()
   expect(await checked()).toBe(1)
 
   await press(/^정답 확인/)
@@ -172,7 +179,7 @@ test('[FR-LRN-002] 답을 고르고 나간 뒤 다른 화면에서 로그인이 
   await act(() => queryClient.invalidateQueries())
   await loginScreen()
   logInAs()
-  await press('다시 시도')
+  await submitLogin()
   await screen.findByRole('heading', { name: '홈' })
   await act(() => router.navigate('/study'))
   expect(await checked()).toBe(-1)
@@ -185,7 +192,7 @@ test('[API명세서 1-6] 답을 고르던 중 다른 조회가 401이어도 고�
   await act(() => queryClient.invalidateQueries())
   await loginScreen()
   logInAs()
-  await press('다시 시도')
+  await submitLogin()
   expect(await checked()).toBe(2)
 })
 
@@ -198,7 +205,7 @@ test('[#168] 채점한 뒤에 로그인이 끝났으면 남은 답이 없어, �
   await act(() => queryClient.invalidateQueries())
   await loginScreen()
   logInAs({ today: '2027-01-14' })
-  await press('다시 시도')
+  await submitLogin()
   expect(await screen.findByRole('heading', { name: '문제 풀이' })).toBeTruthy()
 })
 
@@ -260,7 +267,7 @@ test('[API명세서 1-6] 다른 계정이면 앞사람의 조회 결과와 고�
   // 새 사람의 응답이 오기 전에 앞사람의 것이 보이는지 본다
   const answer = intercept
   intercept = (path) => answer(path) ?? reply(500, 'INTERNAL_ERROR')
-  await press('다시 시도')
+  await submitLogin()
   expect(await screen.findByText(/다른사람님/)).toBeTruthy()
   expect(router.state.location.pathname).toBe('/')
   expect(queryClient.getQueryData(['draft'])).toBeUndefined()
@@ -275,7 +282,7 @@ test('[#168] 같은 계정이어도 날짜가 바뀌었으면 답을 버리고 �
   const { router, queryClient } = open('/study')
   await expireWhileSolving()
   logInAs({ today: '2027-01-14' })
-  await press('다시 시도')
+  await submitLogin()
   expect(await screen.findByRole('heading', { name: '날짜가 바뀌었어요' })).toBeTruthy()
   expect(queryClient.getQueryData(['draft'])).toBeUndefined()
   await press('계속하기')
@@ -290,7 +297,7 @@ test('[#168] 고르던 답이 없으면 날짜가 바뀌어도 바로 보던 화
   await act(() => queryClient.invalidateQueries())
   await loginScreen()
   logInAs({ today: '2027-01-14' })
-  await press('다시 시도')
+  await submitLogin()
   expect(await screen.findByRole('heading', { name: '내 학습 현황' })).toBeTruthy()
 })
 
@@ -302,7 +309,7 @@ test('[#168] 같은 날이어도 그 문제가 세트에서 빠졌으면 다른 
   mockSet.items[0].excluded = true
   const answer = intercept
   intercept = (path) => (path === '/api/study/today' ? Response.json(mockSet) : answer(path))
-  await press('다시 시도')
+  await submitLogin()
   expect(await checked()).toBe(-1)
 })
 
@@ -314,7 +321,7 @@ test('[#168] 풀던 마지막 문제를 다른 곳에서 이미 풀었으면 답
   const answered = { ...set, items: set.items.map((item: object) => ({ ...item, excluded: false, result: { answerId: 1, choice: 'A', correct: true, answer: 'A', type: '시제', cause: null } })) }
   const answer = intercept
   intercept = (path) => (path === '/api/study/today' ? Response.json(answered) : answer(path))
-  await press('다시 시도')
+  await submitLogin()
   await vi.waitFor(() => expect(router.state.location.pathname).toBe('/study/result'))
   expect(queryClient.getQueryData(['draft'])).toBeUndefined()
 })
@@ -328,7 +335,7 @@ test('[API명세서 3-2] 고르지 않고 스스로 나간 뒤 로그인이 끝�
   await act(() => queryClient.invalidateQueries())
   await loginScreen()
   logInAs()
-  await press('다시 시도')
+  await submitLogin()
   await screen.findByRole('heading', { name: '홈' })
   await act(() => router.navigate('/study'))
   await pick(1)
@@ -343,7 +350,7 @@ test('[API명세서 1-6] 어휘: 풀던 단어와 고르던 답이 돌아온다'
   const word = (await screen.findByRole('region', { name: '뜻 고르기' })).querySelector('h2')!.textContent
   await expireWhileSolving()
   logInAs()
-  await press('다시 시도')
+  await submitLogin()
   expect(await checked()).toBe(1)
   expect(screen.getByRole('heading', { name: word })).toBeTruthy()
   await press(/^정답 확인/)
@@ -356,7 +363,7 @@ test('[#168] 어휘를 풀다가 자정을 넘기면 답을 버리고 알린 뒤
   await press(/뜻 고르기 .*시작/)
   await expireWhileSolving()
   logInAs({ today: '2027-01-14' })
-  await press('다시 시도')
+  await submitLogin()
   expect(await screen.findByRole('heading', { name: '날짜가 바뀌었어요' })).toBeTruthy()
   expect(queryClient.getQueryData(['draft'])).toBeUndefined()
   await press('계속하기')
@@ -371,7 +378,7 @@ test('[#168] 어휘: 풀던 단어를 다른 곳에서 이미 풀었으면 답�
   logInAs()
   const { items } = await (await globalThis.fetch('/api/words/today', { method: 'POST' })).json()
   await globalThis.fetch(`/api/words/items/${items[0].itemId}/answer`, { method: 'POST', body: JSON.stringify({ choice: 'A', elapsedMs: null }) })
-  await press('다시 시도')
+  await submitLogin()
   expect(await screen.findByRole('button', { name: /이어 풀기/ })).toBeTruthy()
   expect(screen.queryAllByRole('radio')).toEqual([])
   expect(queryClient.getQueryData(['draft'])).toBeUndefined()
@@ -399,7 +406,7 @@ test.each([
   await act(() => queryClient.invalidateQueries())
   await loginScreen()
   logIn()
-  await press('다시 시도')
+  await submitLogin()
   expect(await checked()).toBe(-1)
   await pick(1)
   await press(/^정답 확인/)
@@ -415,7 +422,7 @@ test('[#168] 답을 고르기 전이었으면 날짜가 바뀌어도 지운 답�
   await act(() => queryClient.invalidateQueries())
   await loginScreen()
   logInAs({ today: '2027-01-14' })
-  await press('다시 시도')
+  await submitLogin()
   expect(await checked()).toBe(-1)
   // 새 날의 문제라 처음부터 잰다
   await pick(1)
@@ -439,7 +446,7 @@ test.each([
   const loggedInAgain = intercept
   // 순서가 바뀌어 와도 풀던 문제부터 연다
   intercept = (path) => (path === '/api/reviews/today' ? list(resumed ? 0 : round) : loggedInAgain(path))
-  await press('다시 시도')
+  await submitLogin()
   if (!resumed) {
     expect(await screen.findByText(/복습 목록을 새로 불러왔어요/)).toBeTruthy()
     // 나갔다 다시 열면 같은 안내가 되풀이되지 않는다
@@ -472,9 +479,11 @@ test.each([
   ['CONTENT_ADMIN', '/admin/questions?page=1', '/admin/questions'],
   ['CONTENT_ADMIN', '/progress', '/admin/questions'],
 ])('[#168] %s가 %s에서 돌아오면 %s로 간다', async (role, from, to) => {
-  logInAs({ role })
+  logOut()
   const { router } = open('/login', { from, accountId: 1 })
-  await press('다시 시도')
+  await loginScreen()
+  logInAs({ role })
+  await submitLogin()
   await vi.waitFor(() => expect(router.state.location.pathname).toBe(to))
 })
 
@@ -484,10 +493,21 @@ test('[API명세서 1-6] 모르는 code의 401도 로그인 화면으로 보낸�
   expect(await loginScreen()).toBeTruthy()
 })
 
-test('[#188 U5] 목표를 정하지 않은 학습자의 첫 화면은 목표 설정이다', async () => {
+test('[D-096] 목표를 정하지 않은 학습자는 보던 화면이 있어도 목표 설정으로 간다', async () => {
+  logOut()
+  const { router } = open('/login', { from: '/progress', accountId: 1 })
+  await loginScreen()
   logInAs({ goal: null })
+  await submitLogin()
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/goal'))
+})
+
+test('[#188 U5] 목표를 정하지 않은 학습자의 첫 화면은 목표 설정이다', async () => {
+  logOut()
   open('/login')
-  await press('다시 시도')
+  await loginScreen()
+  logInAs({ goal: null })
+  await submitLogin()
   expect(await screen.findByRole('heading', { name: '목표 설정' })).toBeTruthy()
 })
 
@@ -500,10 +520,44 @@ test('[API명세서 1-6] LOGIN_FAILED와 다른 오류는 로그인 화면으로
   expect(router.state.location.pathname).toBe('/progress')
 })
 
-test('[화면설계 4장] 로그인을 확인하다 끊기면 알리고 다시 누를 수 있다', async () => {
+test('[화면설계 4장] 로그인하다 끊기면 알리고 다시 누를 수 있다', async () => {
   intercept = () => reply(500, 'INTERNAL_ERROR')
   open('/login')
+  await submitLogin()
+  expect((await screen.findByRole('alert')).textContent).toContain('로그인하지 못했어요')
+  expect(screen.getByLabelText<HTMLInputElement>('이메일').value).toBe('learner@example.com')
+  expect(screen.getByLabelText<HTMLInputElement>('비밀번호').value).toBe('fake-password')
+  logInAs()
   await press('다시 시도')
-  expect((await screen.findByRole('alert')).textContent).toBe('확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.')
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: '다시 시도' }).disabled).toBe(false)
+  expect(await screen.findByRole('heading', { name: '홈' })).toBeTruthy()
+})
+
+test('[D-096] 로그인한 사람이 로그인 주소를 열면 역할별 첫 화면으로 보낸다', async () => {
+  logInAs({ role: 'CONTENT_ADMIN' })
+  const { router } = open('/login')
+  expect(await screen.findByRole('heading', { name: '문제 목록' })).toBeTruthy()
+  expect(router.state.location.pathname).toBe('/admin/questions')
+})
+
+test('[#171] 다른 곳에서 다시 로그인하고 뒤로 와도 날짜가 바뀌어 지운 답을 알린다', async () => {
+  const { router, queryClient } = open('/study')
+  await expireWhileSolving()
+  logInAs({ today: '2027-01-14' })
+  await act(() => router.navigate('/study'))
+  expect(await screen.findByRole('heading', { name: '날짜가 바뀌었어요' })).toBe(document.activeElement)
+  expect(queryClient.getQueryData(['draft'])).toBeUndefined()
+  await press('계속하기')
+  expect(await checked()).toBe(-1)
+})
+
+test('[화면설계 3-10] 쓰던 중에 끝났을 때만 보던 화면으로 돌아간다고 알린다', async () => {
+  logOut()
+  open('/login')
+  await loginScreen()
+  expect(screen.queryByText(/보던 화면으로 돌아가요/)).toBeNull()
+  cleanup()
+  logInAs()
+  open('/study')
+  await expireWhileSolving()
+  expect(screen.getByText('다시 로그인해 주세요. 보던 화면으로 돌아가요')).toBeTruthy()
 })

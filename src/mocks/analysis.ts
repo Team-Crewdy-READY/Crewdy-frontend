@@ -7,7 +7,12 @@ import { results, todaySet } from './study'
 
 /** scenarios.ts가 상태마다 바꾼다. pendingLeft는 오늘 분석을 물었을 때 PENDING으로 답할 남은 횟수다. */
 export const analysisMock = { kind: 'AI' as 'AI' | 'RULE', pendingLeft: 2, lessons: [] as Lesson[] }
-export const resetAnalysis = () => Object.assign(analysisMock, { kind: 'AI', pendingLeft: 2, lessons: [] })
+/** 날짜마다 한 번 준 분석의 종류. 그 뒤에 동의를 바꿔도 받은 글은 바뀌지 않는다 (D-095) */
+const given = new Map<string, 'AI' | 'RULE'>()
+export function resetAnalysis() {
+  given.clear()
+  Object.assign(analysisMock, { kind: 'AI', pendingLeft: 2, lessons: [] })
+}
 
 /** 직접 지어낸 가짜 자료다 (D-010). 협력 학원의 자료를 받기 전이라 평소에는 없다. */
 export const SAMPLE_LESSON: Lesson = {
@@ -55,7 +60,7 @@ function getAnalysis(): Analysis {
   if (me.accountId === 1) return { status: 'NONE', date: null, summary: null, points: [] }
 
   const finished = results.size > 0 && results.size === todaySet.questionIds.length
-  if (finished && analysisMock.pendingLeft > 0) {
+  if (finished && me.aiConsent && analysisMock.pendingLeft > 0) {
     analysisMock.pendingLeft -= 1
     return { status: 'PENDING', date: me.today, summary: null, points: [] }
   }
@@ -63,9 +68,13 @@ function getAnalysis(): Analysis {
   const date = finished ? me.today : dayFromToday(-1)
   // 다 풀기 전에는 지난 세트의 분석이라 오늘의 답을 넣지 않는다. 지난 세트의 틀린 답은 본문이 없어 번호를 주지 않는다 (가상데이터 6-5)
   const answers = finished ? [...results.values()] : []
-  const { summary, texts } = analysisMock.kind === 'RULE' ? getRuleText(getTypes(answers)) : getSampleText(date)
+  // 동의를 끄면 다음 세트부터 기본 분석이다
+  const kind = given.get(date) ?? (finished && !me.aiConsent ? 'RULE' : analysisMock.kind)
+  given.set(date, kind)
+  const byRule = kind === 'RULE'
+  const { summary, texts } = byRule ? getRuleText(getTypes(answers)) : getSampleText(date)
   return {
-    status: analysisMock.kind === 'RULE' ? 'FALLBACK' : 'READY',
+    status: byRule ? 'FALLBACK' : 'READY',
     date,
     summary,
     points: texts.map((text): AnalysisPoint => {
