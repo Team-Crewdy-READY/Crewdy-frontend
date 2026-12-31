@@ -1,10 +1,10 @@
-# Crewdy-toeic-frontend
+# Crewdy-frontend
 
-Vite + React 앱 하나 (학습자·관리자). 구조는 [코드컨벤션_FE](https://github.com/team-study-READY/Crewdy-toeic-docs/blob/develop/docs/05-convention/코드컨벤션_FE.md), 버전은 [기술스택](https://github.com/team-study-READY/Crewdy-toeic-docs/blob/develop/docs/01-overview/기술스택.md).
+Vite + React 앱 하나 (학습자·관리자). 구조는 [코드컨벤션_FE](https://github.com/Team-Crewdy-READY/Crewdy-docs/blob/develop/docs/05-convention/코드컨벤션_FE.md), 버전은 [기술스택](https://github.com/Team-Crewdy-READY/Crewdy-docs/blob/develop/docs/01-overview/기술스택.md).
 
-무엇을 만드는지는 [도메인 문서](https://github.com/team-study-READY/Crewdy-toeic-docs/blob/develop/docs/02-planning/domains/README.md)의 「프론트엔드」 절에 있다.
+무엇을 만드는지는 [도메인 문서](https://github.com/Team-Crewdy-READY/Crewdy-docs/blob/develop/docs/02-planning/domains/README.md)의 「프론트엔드」 절에 있다.
 
-**지금은 가짜 데이터로 움직이는 프로토타입만 만든다.** 화면 목록은 [기획안 4장](https://github.com/team-study-READY/Crewdy-toeic-docs/blob/develop/docs/02-planning/토익_학습앱_기획안.md)에 있다.
+**지금은 가짜 데이터로 움직이는 프로토타입만 만든다.** 화면 목록은 [기획안 4장](https://github.com/Team-Crewdy-READY/Crewdy-docs/blob/develop/docs/02-planning/토익_학습앱_기획안.md)에 있다.
 
 ## 실행
 
@@ -37,4 +37,4 @@ pnpm dev
 
 ## 옮겨 온 이력
 
-이 코드는 Crewdy-toeic-docs의 `frontend/`에서 이력과 함께 옮겼다. **옛 커밋 메시지의 `#66` 같은 번호는 docs 레포의 이슈와 PR 번호다.** 이 레포의 번호가 아니다.
+이 코드는 Crewdy-docs의 `frontend/`에서 이력과 함께 옮겼다. **옛 커밋 메시지의 `#66` 같은 번호는 docs 레포의 이슈와 PR 번호다.** 이 레포의 번호가 아니다.
