@@ -57,7 +57,11 @@ export function ProgressPage() {
           <CauseCounts causes={progress.causes} />
         </>
       )}
-      <AnalysisCard giveUpMessage="잠시 뒤 다시 볼 수 있어요" renderWrongAnswers={(answerIds) => <WrongAnswers answerIds={answerIds} />} />
+      <AnalysisCard
+        aiConsent={me.aiConsent}
+        giveUpMessage="잠시 뒤 다시 볼 수 있어요"
+        renderWrongAnswers={(answerIds) => <WrongAnswers answerIds={answerIds} />}
+      />
       <Card title="예상 점수">
         {fallback}
         {progress && (

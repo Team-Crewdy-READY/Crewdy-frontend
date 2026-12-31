@@ -26,7 +26,7 @@ export function StudyResultPage() {
 function Result({ set }: { set: StudySet }) {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
-  const today = useMe().data?.today
+  const me = useMe().data
   const progress = useProgress()
   const graded = set.items.filter(({ excluded }) => !excluded)
   const wrong = graded.filter(({ result }) => !result?.correct)
@@ -52,7 +52,8 @@ function Result({ set }: { set: StudySet }) {
         <Card title="첫 결과">{progress.isError ? <ErrorState onRetry={() => progress.refetch()} /> : <LoadingState />}</Card>
       )}
       <AnalysisCard
-        expectedDate={today}
+        aiConsent={me?.aiConsent ?? true}
+        expectedDate={me?.today}
         giveUpMessage="나중에 내 학습 현황에서 볼 수 있어요"
         renderWrongAnswers={(answerIds) => <WrongAnswers answerIds={answerIds} />}
       />

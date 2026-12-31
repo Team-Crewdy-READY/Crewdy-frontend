@@ -10,6 +10,8 @@ import { isWaiting, useAnalysis } from './queries'
 const GIVE_UP_MS = 20_000
 
 interface AnalysisCardProps {
+  /** 꺼져 있는데 AI 글이 오면 끄기 전에 받은 글이다 (D-095) */
+  aiConsent: boolean
   /** 이날의 분석만 보인다. 없으면 가장 최근 것을 그 날짜와 함께 보인다 */
   expectedDate?: string
   /** 20초를 기다려도 안 왔을 때의 말 */
@@ -18,7 +20,7 @@ interface AnalysisCardProps {
   renderWrongAnswers: (answerIds: number[]) => ReactNode
 }
 
-export function AnalysisCard({ expectedDate, giveUpMessage, renderWrongAnswers }: AnalysisCardProps) {
+export function AnalysisCard({ aiConsent, expectedDate, giveUpMessage, renderWrongAnswers }: AnalysisCardProps) {
   const [gaveUp, setGaveUp] = useState(false)
   const [open, setOpen] = useState(false)
   const answersId = useId()
@@ -62,6 +64,7 @@ export function AnalysisCard({ expectedDate, giveUpMessage, renderWrongAnswers }
         </span>
       }
     >
+      {byAi && !aiConsent && <p className="text-small text-muted">AI 분석을 끄기 전에 만든 글이에요</p>}
       <p>{data.summary}</p>
       {data.points.map(({ type, finding, action, lesson }) => (
         <div key={type} className="flex flex-col gap-2 text-small">

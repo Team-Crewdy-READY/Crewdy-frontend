@@ -67,6 +67,7 @@ test.each([
   ['CONTENT_ADMIN', '/me', '첫 화면으로', '문제 목록'],
   ['CONTENT_ADMIN', '/nowhere', '홈으로', '문제 목록'],
   ['OPS_ADMIN', '/', '로그아웃', '로그인'],
+  ['OPS_ADMIN', '/admin/questions', '로그아웃', '로그인'],
 ] as const)('[D-096] %s가 %s를 열면 그 화면의 API를 부르지 않고 알린다. [%s] → %s', async (role, path, button, next) => {
   me.role = role
   const fetched = vi.spyOn(globalThis, 'fetch')

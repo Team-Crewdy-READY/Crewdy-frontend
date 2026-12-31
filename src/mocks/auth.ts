@@ -16,6 +16,11 @@ export function startSession(isOpen: boolean, role: Role) {
 
 // shortcut: 이메일마다가 아니라 함께 세고, 10분이 지나면 처음부터 세는 것은 하지 않는다. 실제 제한은 서버가 한다
 function login({ email = '', password = '' }: { email?: string; password?: string }) {
+  const fields = [
+    ...(email.trim() ? [] : [{ name: 'email', message: '이메일을 넣어 주세요.' }]),
+    ...(password ? [] : [{ name: 'password', message: '비밀번호를 넣어 주세요.' }]),
+  ]
+  if (fields.length) throw new MockError(400, 'INVALID_INPUT', '입력한 내용을 확인해 주세요.', fields)
   if (Date.now() < session.blockedUntil) {
     throw new MockError(429, 'TOO_MANY_ATTEMPTS', '잠시 뒤에 다시 시도해 주세요.', [], Math.ceil((session.blockedUntil - Date.now()) / 1_000))
   }

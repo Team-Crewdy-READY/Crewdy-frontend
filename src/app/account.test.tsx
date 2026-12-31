@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { me } from '@/mocks/account'
 import { session } from '@/mocks/auth'
+import { startScenario } from '@/mocks/scenarios'
 import { installMockServer } from '@/mocks/server'
 import { createQueryClient } from './queryClient'
 import { routes } from './routes'
@@ -156,7 +157,9 @@ test.each([['성공', undefined], ['이미 끝나 있었음 (401)', reply(401, '
   await press('로그아웃')
   expect(await heading('로그인')).toBeTruthy()
   expect(router.state.location.state).toBeNull()
-  expect(queryClient.getQueryCache().getAll().filter(({ state }) => state.data !== undefined)).toEqual([])
+  // 동의의 글은 누구에게나 같고 로그인하지 않아도 받는 것이라 남아도 된다
+  const left = queryClient.getQueryCache().getAll().filter(({ state }) => state.data !== undefined)
+  expect(left.map(({ queryKey }) => queryKey[0]).filter((key) => key !== 'consent')).toEqual([])
   expect(screen.queryByText(/보던 화면으로/)).toBeNull()
 
   // 뒤로 가도 앞사람의 화면이 보이지 않는다
@@ -185,7 +188,7 @@ test('[화면설계 3-11] 콘텐츠 관리자는 왼쪽 메뉴에서 로그아�
   expect(await heading('로그인')).toBeTruthy()
 })
 
-test('[FR-ACC-001] AI 분석을 끄고 켜면 바로 저장하고 무엇이 바뀌는지 알린다', async () => {
+test('[FR-ACC-007] AI 분석을 끄고 켜면 바로 저장하고 무엇이 바뀌는지 알린다', async () => {
   open('/me')
   expect((await toggle()).getAttribute('aria-checked')).toBe('true')
   fireEvent.click(await toggle())
@@ -298,6 +301,9 @@ test('[#171] 저장하는 중에는 로그아웃을 막아, 늦게 온 응답이
   fireEvent.click(await toggle())
   const button = screen.getByRole<HTMLButtonElement>('button', { name: '로그아웃' })
   await vi.waitFor(() => expect(button.disabled).toBe(true))
+  // 다시 눌러도 한 번만 보낸다
+  fireEvent.click(await toggle())
+  expect(sent.filter((one) => one === 'PUT /api/me/ai-consent')).toHaveLength(1)
   answer(Response.json({ ...me, aiConsent: false }))
   await vi.waitFor(() => expect(button.disabled).toBe(false))
 })
@@ -310,4 +316,57 @@ test('[#168] 학습자가 나간 뒤 관리자가 로그인하면 다른 계정�
   await logIn('admin@example.com', PASSWORD)
   expect(await heading('문제 목록')).toBeTruthy()
   expect((await (await globalThis.fetch('/api/me')).json())).toMatchObject({ accountId: 9, goal: null })
+})
+
+test('[#171] 로그아웃하는 중에는 AI 분석을 바꿀 수 없다', async () => {
+  let answer = (_response: Response) => {}
+  broken['/api/auth/logout'] = () => new Promise((resolve) => { answer = resolve })
+  open('/me')
+  await vi.waitFor(async () => expect((await toggle()).disabled).toBe(false))
+  await press('로그아웃')
+  await vi.waitFor(async () => expect((await toggle()).disabled).toBe(true))
+  fireEvent.click(await toggle())
+  expect(sent).not.toContain('PUT /api/me/ai-consent')
+  answer(new Response(null, { status: 204 }))
+  expect(await heading('로그인')).toBeTruthy()
+})
+
+test.each([
+  ['AI 글이 있으면 언제까지 볼 수 있는지도', 'l2', true],
+  ['AI 글이 없으면 볼 수 있다는 말 없이', 'skipped', false],
+  ['기본 분석만 있으면 볼 수 있다는 말 없이', 'noweak', false],
+])('[D04] 끄고 저장하면 %s 알린다', async (_, scenario, hasAiAnalysis) => {
+  startScenario(scenario)
+  const { queryClient } = open('/me')
+  await vi.waitFor(() => expect(queryClient.getQueryState(['analysis'])?.status).toBe('success'))
+  fireEvent.click(await toggle())
+  const notice = await screen.findByText(/기본 분석으로 보여 드려요/)
+  expect(notice.textContent!.includes('마지막 AI 분석은')).toBe(hasAiAnalysis)
+})
+
+test('[D-095] 동의를 끈 뒤 지난 AI 글에는 끄기 전에 만든 글이라고 알린다', async () => {
+  startScenario('l2')
+  const { router } = open('/progress')
+  await screen.findByText('AI 분석')
+  expect(screen.queryByText('AI 분석을 끄기 전에 만든 글이에요')).toBeNull()
+  await act(() => router.navigate('/me'))
+  fireEvent.click(await toggle())
+  await screen.findByText(/마지막 AI 분석은/)
+  await act(() => router.navigate('/progress'))
+  expect(await screen.findByText('AI 분석을 끄기 전에 만든 글이에요')).toBeTruthy()
+  expect(screen.getByText('AI 분석')).toBeTruthy()
+})
+
+test('[D-098] 풀리기 1초 전까지 막고 정각에 푼다', async () => {
+  session.isOpen = false
+  broken['/api/auth/login'] = reply(429, 'TOO_MANY_ATTEMPTS', { 'Retry-After': '60' })
+  open('/login')
+  await screen.findByLabelText('이메일')
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  await logIn('learner@example.com', PASSWORD)
+  await screen.findByRole('button', { name: '60초 뒤에 다시 할 수 있어요' })
+  await act(() => vi.advanceTimersByTime(59_000))
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '1초 뒤에 다시 할 수 있어요' }).disabled).toBe(true)
+  await act(() => vi.advanceTimersByTime(1_000))
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '로그인' }).disabled).toBe(false)
 })

@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from 'vitest'
 import { getAnalysis } from '@/features/ai/api'
 import { getTodayLessons, openTodayStudy, submitAnswer } from '@/features/learning/api'
 import { me } from './account'
+import { analysisMock } from './analysis'
 import { startScenario } from './scenarios'
 import { installMockServer } from './server'
 
@@ -87,6 +88,12 @@ test('?mock=error&api= 로 분석만 오류로 만들 수 있다', async () => {
 
 test('[D-095] 세트를 마치기 전에 동의를 끄면 지난 AI 분석은 남고, 마친 뒤에는 기본 분석이다', async () => {
   startScenario('l2')
+  me.aiConsent = false
+  expect((await getAnalysis()).status).toBe('READY')
+  // 마친 세트의 AI 글을 받은 뒤에 끄면 그 글이 남는다
+  startScenario('l2done')
+  analysisMock.pendingLeft = 0
+  expect((await getAnalysis()).status).toBe('READY')
   me.aiConsent = false
   expect((await getAnalysis()).status).toBe('READY')
   startScenario('l2done')
