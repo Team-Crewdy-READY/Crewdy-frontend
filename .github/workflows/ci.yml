@@ -90,3 +90,8 @@ jobs:
           for f in questions wordList; do
             grep -rqFf "$RUNNER_TEMP/$f.txt" "$RUNNER_TEMP/dist-mock" || { echo "::error::가짜 데이터 빌드에서 $f.ts를 찾지 못함 — 검사를 고쳐야 한다"; exit 1; }
           done
+      - if: steps.detect.outputs.exists == 'true'
+        name: 배포 스크립트 (shellcheck · 가짜 aws)
+        run: |
+          shellcheck -S warning deploy/*.sh
+          bash deploy/test.sh
