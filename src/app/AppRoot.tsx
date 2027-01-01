@@ -16,7 +16,8 @@ export function AppRoot() {
   if (me.isPending) return <LoadingState />
   // 곧 로그인 화면으로 옮긴다 (queryClient.ts). 그 전에 오류 화면이 잠깐 보이지 않게 한다
   if (isLoggedOut(me.error)) return <LoadingState />
-  if (me.isError) return <ErrorState onRetry={() => me.refetch()} />
+  // 이미 받은 것이 있으면 다시 부르다 실패해도 보던 화면을 둔다. 내리면 고르던 답과 넣던 값이 사라진다 (API명세서 1-6)
+  if (!me.data) return <ErrorState onRetry={() => me.refetch()} />
   // 다른 탭에서 계정이 바뀌면 화면이 들고 있던 것까지 버리고 새로 연다
   return <Screen key={me.data.accountId} today={me.data.today} />
 }
