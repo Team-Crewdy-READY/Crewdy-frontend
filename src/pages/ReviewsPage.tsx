@@ -27,6 +27,8 @@ export function ReviewsPage() {
   // 오늘 하나라도 풀었다. 목록이 비었을 때 마친 것과 처음부터 없는 것을 나눈다
   const [finished, setFinished] = useState(false)
   const [listChanged, setListChanged] = useState(false)
+  // [오늘 복습 다시 풀기]를 누를 때마다 는다
+  const startCount = useRef(0)
   const titleRef = useRef<HTMLHeadingElement>(null)
 
   // 풀던 중에 로그인이 끝났으면 목록이 온 뒤 그 문제를 다시 연다
@@ -47,13 +49,17 @@ export function ReviewsPage() {
   }, [isSolving])
 
   async function submit({ reviewId, round }: ReviewItem, choice: Choice, elapsedMs: number | null) {
+    // 보내다가 나가서 다시 시작했으면, 늦게 온 응답이 지금 푸는 문제를 바꾸지 않는다
+    const sentAt = startCount.current
     try {
       const result = await submitReview.mutateAsync({ reviewId, round, choice, elapsedMs })
       setFinished(true)
+      if (sentAt !== startCount.current) return result
       // 보내는 동안 나갔으면 다시 열지 않는다
       setSolving((now) => now && { ...now, done: now.index + 1 })
       return result
     } catch (error) {
+      if (sentAt !== startCount.current) throw error
       // 연 뒤에 숨겨졌다. 알리고 다음 문제로 간다 (API명세서 1-6)
       if (error instanceof ApiError && error.code === 'QUESTION_HIDDEN') {
         setSolving((now) => now && { ...now, hidden: true })
@@ -130,6 +136,7 @@ export function ReviewsPage() {
           <Button
             className="w-full py-4"
             onClick={() => {
+              startCount.current += 1
               setListChanged(false)
               setSolving({ items, index: 0, done: 0 })
             }}

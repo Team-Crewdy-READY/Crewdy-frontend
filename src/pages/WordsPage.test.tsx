@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { openTodayWords, submitWord } from '@/features/learning/api'
@@ -235,4 +235,40 @@ test('[화면설계 3-6] 어휘: 마지막 답을 낸 뒤 새로 부르지 못�
   fireEvent.click(await screen.findByRole('button', { name: '결과 보기' }))
   expect(await screen.findByRole('heading', { name: '어휘 결과' })).toBeTruthy()
   expect(screen.getByText(word)).toBeTruthy()
+})
+
+test.each([
+  ['다음 단어로 갔으면 지금 단어를 바꾸지 않는다', true],
+  ['그 단어를 다시 열었으면 빠졌다고 알린다', false],
+])('[#164] 어휘: 보내다가 나간 단어가 빠졌다는 응답이 늦게 왔을 때, %s', async (_, answered) => {
+  open()
+  await screen.findByText('1 / 20')
+  const mockFetch = globalThis.fetch
+  let arrive = () => {}
+  const late = new Promise<void>((resolve) => { arrive = resolve })
+  let sent = 0
+  globalThis.fetch = async (input, init) => {
+    if (!String(input).endsWith('/answer') || ++sent > 1) return mockFetch(input, init)
+    await late
+    replace('/api/words/today', (body: { items: object[] }) => Response.json({ ...body, items: body.items.slice(1) }))
+    return Response.json({ code: 'QUESTION_HIDDEN', message: '', fields: [] }, { status: 409 })
+  }
+  press('뜻 고르기 10개 시작')
+  fireEvent.click(screen.getAllByRole('radio')[0]!)
+  press('정답 확인')
+  press('나가기')
+  press('뜻 고르기 10개 시작')
+  if (answered) {
+    fireEvent.click(screen.getAllByRole('radio')[0]!)
+    press('정답 확인')
+    fireEvent.click(await screen.findByRole('button', { name: '다음 단어' }))
+  }
+
+  await act(async () => {
+    arrive()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+
+  expect(screen.queryByText('빠진 단어예요') === null).toBe(answered)
+  if (answered) expect(screen.getByRole('heading', { name: 'postpone' })).toBeTruthy()
 })

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import { getTodayReviews, submitReview } from '@/features/learning/api'
@@ -182,4 +182,46 @@ test('[API명세서 1-6] 복습 문제가 숨겨졌을 때 나가면 새로 부�
   await screen.findByText('빠진 문제예요')
   press('나가기')
   expect(await screen.findByText('4개')).toBeTruthy()
+})
+
+test('[API명세서 4-2] 회차가 바뀐 복습이면 빠졌다고 하지 않고 바뀌었다고 알린다', async () => {
+  await open('l2')
+  await screen.findByText('5개')
+  press('오늘 복습 다시 풀기')
+  fireEvent.click(screen.getByRole('radio', { name: '모르겠어요' }))
+  vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async () => Response.json({ code: 'REVIEW_ROUND_MISMATCH', message: '', fields: [] }, { status: 409 }))
+  press('정답 확인')
+  expect(await screen.findByText(/이미 답을 냈거나 바뀐 문제예요/)).toBeTruthy()
+})
+
+test.each(['QUESTION_HIDDEN', 'ALREADY_ANSWERED', '200'])('[#164] 보내다가 나가서 다시 풀면, 앞 문제에 늦게 온 응답(%s)이 지금 문제와 고른 답을 바꾸지 않는다', async (code) => {
+  await open('l2')
+  await screen.findByText('5개')
+  const mockFetch = globalThis.fetch
+  let arrive = () => {}
+  const late = new Promise<void>((resolve) => { arrive = resolve })
+  let sent = 0
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    if (!String(input).endsWith('/20130/answer') || ++sent > 1) return mockFetch(input, init)
+    await late
+    return code === '200' ? mockFetch(input, init) : Response.json({ code, message: '', fields: [] }, { status: 409 })
+  })
+  press('오늘 복습 다시 풀기')
+  fireEvent.click(screen.getByRole('radio', { name: '모르겠어요' }))
+  press('정답 확인')
+  press('나가기')
+  press('오늘 복습 다시 풀기')
+  await solve('모르겠어요')
+  press('다음 문제')
+  fireEvent.click(screen.getByRole('radio', { name: '모르겠어요' }))
+
+  await act(async () => {
+    arrive()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+
+  expect(screen.queryByText('빠진 문제예요')).toBeNull()
+  expect(screen.getByRole('region', { name: '문제 2' })).toBeTruthy()
+  expect(screen.getByRole('radio', { checked: true })).toBeTruthy()
+  expect(screen.getByRole<HTMLProgressElement>('progressbar').value).toBe(1)
 })

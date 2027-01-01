@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/shared/api/client'
 import { getPlan, getProgress, getTodayLessons, getTodayReviews, getWords, openTodayStudy, openTodayWords, submitAnswer, submitReview, submitWord } from './api'
-import type { WordTest } from './types'
+import type { StudySet, WordTest } from './types'
 
 export const todayStudyKey = ['study', 'today'] as const
 
@@ -49,7 +49,11 @@ export function useSubmitAnswer() {
     Promise.all([todayStudyKey, progressKey, planKey].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
   return useMutation({
     mutationFn: submitAnswer,
-    onSuccess: refresh,
+    onSuccess: (result, { itemId }) => {
+      // 이어서 새로 부르지 못해도 방금 푼 문제를 다시 열지 않게 한다
+      queryClient.setQueryData<StudySet>(todayStudyKey, (set) => set && { ...set, items: set.items.map((one) => (one.itemId === itemId ? { ...one, result } : one)) })
+      return refresh()
+    },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409) return refresh()
     },
