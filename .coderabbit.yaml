@@ -1,28 +1,32 @@
-# CodeRabbit 설정. CodeRabbit 리뷰는 참고용이고 승인으로 세지 않는다 (CONTRIBUTING 3장).
+# CodeRabbit 설정. develop → main 릴리스 PR에서만 쓴다. 저절로 돌지 않으니 그 PR에 @coderabbitai review 라고 댓글을 단다.
+# 리뷰는 참고용이고 승인으로 세지 않는다 (docs 레포의 CONTRIBUTING 2-2, 3장).
 language: "ko-KR"
-tone_instructions: "짧은 한국어 평서문. 근거 파일:줄과 기획안 장 번호·결정 번호(D-xxx)를 함께 적는다."
-early_access: false
+tone_instructions: "짧은 한국어 평서문. 근거로 파일:줄을 적는다. 결정 번호(D-xxx)와 문서의 장 번호는 직접 읽은 것만 적는다."
 reviews:
-  profile: "chill"
-  request_changes_workflow: false
-  high_level_summary: true
-  poem: false
-  collapse_walkthrough: true
   auto_review:
-    enabled: true
-    drafts: false
-    base_branches: ["develop"]
-  path_filters:
-    - "!**/pnpm-lock.yaml"
+    enabled: false
+  review_status: false   # 켜 두면 develop으로 가는 PR마다 건너뛰었다는 댓글을 단다
+  auto_approvals:
+    enabled: false
+  path_filters:          # 남은 파일이 한도(무료 공개 레포는 100~300개)를 넘으면 리뷰를 통째로 건너뛴다
+    - "!**/*.test.ts"
+    - "!**/*.test.tsx"
   path_instructions:
     - path: "**/*"
       instructions: |
-        규칙 원본은 https://github.com/Team-Crewdy-READY/Crewdy-docs 의 docs/05-convention/개발규칙.md 1장이다.
-        - 기획안 4장의 지금 마일스톤(M0) 밖 기능, 11장 미정 사항을 임의로 정한 코드.
-        - 비밀값, .env, 실제 개인정보, 협력 학원의 실제 문제·해설로 보이는 내용.
+        - 비밀값, .env, 실제 개인정보, 협력 학원의 실제 문제·해설로 보이는 내용 (D-010). VITE_* 값은 브라우저에 공개된다.
+        - 테스트 파일은 일부러 뺐다. 테스트가 없다고 적지 않는다.
     - path: "src/**"
       instructions: |
-        features 간 import, mutation 뒤 수동 재조회, VITE_* 비밀값, 기기 시계로 "오늘"을 계산하는 곳, 되돌릴 수 없는 버튼에 확인창이 없는 곳.
+        - 답을 내기 전 응답의 모양(features/*/types.ts)에 정답·해설·해석·유형이 있는 곳. 정답을 mocks 밖에 둔 곳. 채점하기 전에 정답을 그리는 화면.
+        - 기기 시계로 "오늘"을 계산하는 곳 (서버가 준 날짜를 쓴다).
+        - 저장한 뒤나 409를 받은 뒤 관련 키를 무효화하지 않는 곳. 결과를 기다리며 저장 요청을 다시 보내는 곳.
+        - 되돌릴 수 없는 버튼에 확인창이 없는 곳. 색만으로 정답과 오답을 나누는 곳.
     - path: ".github/**"
       instructions: |
         검사가 약해지지 않았는가 (write-all, pull_request_target, 필수 job 이름 변경, 실패를 무시하는 || true).
+knowledge_base:
+  code_guidelines:
+    filePatterns:        # 규칙의 원본. applyTo를 빼면 파일 이름이 적힌 규칙만 읽는다
+      - files: "Crewdy-docs:docs/05-convention/개발규칙.md,Crewdy-docs:docs/05-convention/코드컨벤션_FE.md"
+        applyTo: "src/**"
