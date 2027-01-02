@@ -42,7 +42,7 @@ export function AiConsentCard({ aiConsent, hasAiAnalysis }: AiConsentCardProps) 
       }
     >
       {/* 누른 값을 다시 보낸다. 지금 값의 반대를 보내면, 저장은 됐는데 응답만 끊겼을 때 거꾸로 바뀐다 */}
-      {save.isError && !isChanged && <ErrorState message="바꾸지 못했어요" onRetry={() => save.mutate(save.variables)} />}
+      {save.isError && !isChanged && <ErrorState message="바꾸지 못했어요" disabled={busy} onRetry={() => save.mutate(save.variables)} />}
       {isChanged && (
         <p role="alert" className="text-small text-wrong">
           동의 내용이 바뀌었어요. 다시 확인해 주세요.

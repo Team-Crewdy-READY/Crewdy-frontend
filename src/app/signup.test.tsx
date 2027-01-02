@@ -1,4 +1,4 @@
-import { QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -34,6 +34,7 @@ beforeEach(async () => {
 })
 afterEach(() => {
   cleanup()
+  onlineManager.setOnline(true)
   vi.useRealTimers()
   vi.restoreAllMocks()
   globalThis.fetch = realFetch
@@ -466,6 +467,34 @@ test.each([
   expect(postsOf('POST /api/auth/signup')).toHaveLength(1)
   await follow('로그인하기')
   expect(await screen.findByRole('heading', { name: '로그인' })).toBeTruthy()
+})
+
+test('[API명세서 1-6] 연결이 끊긴 채 가입하면 말없이 기다리지 않고 알리며, 이어져도 저절로 보내지 않는다', async () => {
+  broken['POST /api/auth/signup'] = cut
+  open('/signup')
+  await toStep2()
+  await fill()
+  onlineManager.setOnline(false)
+  await press('가입하기')
+  await vi.waitFor(() => expect(alerts()).toEqual(['가입됐는지 확인하지 못했어요. 로그인해 보세요.']))
+  onlineManager.setOnline(true)
+  await act(() => new Promise((done) => setTimeout(done, 50)))
+  expect(postsOf('POST /api/auth/signup')).toHaveLength(1)
+})
+
+test('[#171] 가입을 보내는 사이 다른 탭의 계정이 먼저 와도 방금 가입한 계정으로 바뀐다', async () => {
+  const { queryClient } = open('/signup')
+  await toStep2()
+  await fill()
+  const answer = hold('POST /api/auth/signup')
+  await press('가입하기')
+  await vi.waitFor(() => expect(postsOf('POST /api/auth/signup')).toHaveLength(1))
+  act(() => void queryClient.setQueryData(['me'], { ...me, accountId: 99, name: '다른 사람' }))
+  // 다음 화면이 다시 불러 저절로 고쳐지면 놓친다
+  broken['GET /api/me'] = cut
+  await answer(Response.json({ ...me, accountId: 2, goal: null }))
+  expect(await screen.findByRole('heading', { name: '목표 설정' })).toBeTruthy()
+  expect(queryClient.getQueryData(['me'])).toMatchObject({ accountId: 2 })
 })
 
 test('[화면설계 3-10] 500이면 값을 남기고 다시 시도할 수 있다. 서버가 준 칸의 이유도 보인다', async () => {

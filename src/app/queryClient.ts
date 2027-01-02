@@ -44,7 +44,9 @@ export function createQueryClient(router: Pick<ReturnType<typeof createMemoryRou
     queryCache: new AppQueryCache({ onError }),
     mutationCache: new MutationCache({ onError }),
     // 다시 시도는 화면의 버튼으로 한다. 자동으로 되풀이하면 오류가 늦게 보인다.
-    defaultOptions: { queries: { retry: false } },
+    // 연결이 끊긴 것도 오류로 알린다 (API명세서 1-6). 기본값은 이어질 때까지 말없이 기다린다.
+    // 'always'는 이어졌을 때 다시 부르는 것까지 꺼서 따로 켠다.
+    defaultOptions: { queries: { retry: false, networkMode: 'always', refetchOnReconnect: true }, mutations: { networkMode: 'always' } },
   })
   // onSuccess가 아니라 subscribe로 본다. 목표를 저장할 때처럼 setQueryData로 바뀐 것도 지나간다
   queryClient.getQueryCache().subscribe(({ type, query }) => {
