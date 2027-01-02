@@ -92,15 +92,44 @@ test('SDK를 받기 전에 난 오류도 보내고, 처리하지 못한 오류�
   await vi.waitFor(() => expect(sent.map(({ event }) => event.exception.values[0].value)).toEqual(['a is not a function', 'b is not a function']))
 })
 
-test('브라우저 확장 프로그램의 오류는 보내지 않고, 많아도 10개까지만 보낸다', async () => {
+test('많아도 10개까지만 보낸다', async () => {
   const { reportError } = await start()
-  const other = new Error('확장')
-  other.stack = 'Error: 확장\n    at run (chrome-extension://abc/a.js:1:1)'
-  reportError(other)
   for (let i = 0; i < 20; i++) reportError(ours(new TypeError(`f${i} is not a function`)))
-  await vi.waitFor(() => expect(sent).toHaveLength(9))
+  await vi.waitFor(() => expect(sent).toHaveLength(10))
   await new Promise((done) => setTimeout(done, 20))
-  expect(sent).toHaveLength(9)
+  expect(sent).toHaveLength(10)
+})
+
+test('브라우저 확장 프로그램의 오류와 되풀이된 서버 오류는 보내는 수에 세지 않는다', async () => {
+  const { reportError, reportServerError } = await start()
+  for (let i = 0; i < 10; i++) {
+    const other = new Error(`확장 ${i}`)
+    other.stack = `Error: 확장 ${i}\n    at run (chrome-extension://abc/a.js:${i + 1}:1)`
+    reportError(other)
+  }
+  for (let i = 0; i < 10; i++) reportServerError('GET', '/api/me/analysis', new Response('', { status: 503 }))
+  reportError(ours(new TypeError('a is not a function')))
+  await vi.waitFor(() => expect(sent.map(({ event }) => event.exception.values[0].value)).toEqual(['서버 오류', 'a is not a function']))
+})
+
+test('SDK를 받기 전에는 10개까지만 모아 둔다', async () => {
+  const report = await import('./report')
+  for (let i = 0; i < 11; i++) report.reportServerError('GET', '/api/me/analysis', new Response('', { status: 503 }))
+  report.reportError(ours(new TypeError('late is not a function')))
+  await report.startErrorReport()
+  await vi.waitFor(() => expect(sent).toHaveLength(1))
+  await new Promise((done) => setTimeout(done, 20))
+  expect(sent).toHaveLength(1)
+})
+
+test('오류의 이름에 값이 섞이면 보내지 않는다', async () => {
+  const { reportError } = await start()
+  const named = new Error('a')
+  named.name = 'learner@example.com'
+  reportError(ours(named))
+  await vi.waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0]!.event.exception.values[0].type).toBe('Error')
+  expect(sent[0]!.body).not.toContain('learner@example.com')
 })
 
 test('주소를 넣지 않으면 아무것도 보내지 않는다', async () => {

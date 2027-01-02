@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { reportServerError } from '@/shared/errors/report'
 import { ApiError, request } from './client'
+
+vi.mock('@/shared/errors/report', () => ({ reportServerError: vi.fn() }))
 
 const fetchMock = vi.fn<typeof fetch>()
 beforeEach(() => {
   fetchMock.mockReset()
+  vi.mocked(reportServerError).mockClear()
   vi.stubGlobal('fetch', fetchMock)
   document.cookie = 'other=1'
   document.cookie = 'XSRF-TOKEN=first'
@@ -21,6 +25,19 @@ const failure = (promise: Promise<unknown>) =>
     () => expect.unreachable('실패해야 한다'),
     (error: unknown) => error as ApiError,
   )
+
+test.each([
+  [503, 1],
+  [500, 1],
+  [400, 0],
+  [401, 0],
+  [429, 0],
+])('[D-120] %i을 받으면 서버 오류를 %i개 알린다', async (status, count) => {
+  const response = reply(status, { code: 'ANY', message: '', fields: [] })
+  fetchMock.mockResolvedValueOnce(response)
+  await failure(request('GET', '/api/me/analysis'))
+  expect(vi.mocked(reportServerError).mock.calls).toEqual(Array(count).fill(['GET', '/api/me/analysis', response]))
+})
 
 test('[API명세서 1-1] 쓰기 요청에만 지금 쿠키의 토큰을 넣는다', async () => {
   fetchMock.mockImplementation(async () => reply(200, {}))

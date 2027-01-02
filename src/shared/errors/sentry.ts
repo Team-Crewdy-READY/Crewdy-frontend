@@ -12,6 +12,12 @@ const safeMessages = [
 ]
 const toSafeMessage = (text = '') => safeMessages.map((safe) => safe.exec(text)?.[0]).find(Boolean) ?? '(글은 보내지 않음)'
 
+/** 오류의 이름에도 값을 넣을 수 있어, 한 낱말인 이름만 보낸다 */
+const toSafeType = (type = '') => (/^\w+$/.test(type) ? type : 'Error')
+
+/** 한 번 연 화면에서 보내는 수. 오류가 이어져도 무료 한도를 다 쓰지 않는다 */
+const MAX_REPORTS = 10
+
 /** 쿼리와 해시를 뺀 주소 */
 const withoutQuery = (url = '') => url.split(/[?#]/)[0]!
 const isOurs = ({ filename }: StackFrame) => filename?.startsWith(location.origin) ?? false
@@ -36,7 +42,7 @@ export function toSafeEvent(event: ErrorEvent): ErrorEvent | null {
     environment: event.environment,
     exception: {
       values: errors.map(({ type, value, stacktrace }) => ({
-        type,
+        type: toSafeType(type),
         value: toSafeMessage(value),
         stacktrace: stacktrace && {
           frames: stacktrace.frames?.map(({ filename, function: name, lineno, colno, in_app }) => ({ filename: withoutQuery(filename), function: name, lineno, colno, in_app })),
@@ -51,6 +57,7 @@ export function toSafeEvent(event: ErrorEvent): ErrorEvent | null {
 }
 
 export function createSend() {
+  let sent = 0
   init({
     dsn: import.meta.env.VITE_SENTRY_DSN,
     environment: import.meta.env.VITE_APP_ENV,
@@ -61,7 +68,12 @@ export function createSend() {
     dataCollection: { userInfo: false },
     sendClientReports: false,
     enhanceFetchErrorMessages: false,
-    beforeSend: toSafeEvent,
+    // 정말 보내는 것만 센다. 확장 프로그램의 오류와 dedupe가 버린 것까지 세면 우리 오류가 가지 못한다
+    beforeSend: (event) => {
+      const safe = sent < MAX_REPORTS ? toSafeEvent(event) : null
+      if (safe) sent += 1
+      return safe
+    },
   })
   return (error: unknown, tags: Record<string, string | undefined>) => {
     // 서버 오류는 API마다 나눈다. 나누지 않으면 dedupe가 다른 API의 오류를 같은 것으로 보고 버린다
