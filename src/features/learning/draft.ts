@@ -109,7 +109,9 @@ export function useChoice<T extends Choice>(question: string, date: string | nul
     setChoice,
     /** 로그인이 끝났거나 새로고침했다가 돌아온 문제다. 앞에 쓴 시간을 알 수 없다 */
     restored: restored !== null,
-    /** 답을 냈으면 부른다 */
-    forget: () => queryClient.removeQueries({ queryKey: draftKey }),
+    /** 답을 냈으면 부른다. 채점이 늦게 와서 이미 다른 문제를 풀고 있으면 그 답은 둔다 */
+    forget: () => {
+      if (readDraft(queryClient)?.question === question) queryClient.removeQueries({ queryKey: draftKey })
+    },
   }
 }

@@ -197,17 +197,57 @@ test('[API명세서 1-6] 답을 고르던 중 다른 조회가 401이어도 고�
   expect(await checked()).toBe(2)
 })
 
-test('[#168] 채점한 뒤에 로그인이 끝났으면 남은 답이 없어, 날짜가 바뀌어도 알리지 않는다', async () => {
+test('[API명세서 1-6] 답을 고르던 중 내 정보를 다시 부르지 못해도 고르던 답이 남는다', async () => {
   const { queryClient } = open('/study')
   await pick(1)
+  intercept = (path) => (path === '/api/me' ? reply(500, 'INTERNAL_ERROR') : null)
+  await act(() => queryClient.invalidateQueries({ queryKey: ['me'] }))
+  await act(() => new Promise((done) => setTimeout(done, 20)))
+  expect(queryClient.getQueryState(['me'])?.status).toBe('error')
+  expect(await checked()).toBe(1)
+})
+
+test('[API명세서 1-6] 앞 문제의 채점이 늦게 와도 지금 고르던 답이 남는다', async () => {
+  const { router } = open('/study')
+  await pick(1)
+  const send = globalThis.fetch
+  let grade = () => {}
+  globalThis.fetch = async (input, init) => {
+    if (init?.method === 'POST') await new Promise<void>((resolve) => { grade = resolve })
+    return send(input, init)
+  }
   await press(/^정답 확인/)
-  await screen.findByRole('button', { name: /^다음 문제/ })
+  globalThis.fetch = send
+  await act(() => router.navigate('/words'))
+  await press(/뜻 고르기 .*시작/)
+  await pick(2)
+  await act(async () => {
+    grade()
+    await new Promise((done) => setTimeout(done, 20))
+  })
+  logOut()
+  await press(/^정답 확인/)
+  await loginScreen()
+  logInAs()
+  await submitLogin()
+  expect(await checked()).toBe(2)
+})
+
+test.each([
+  ['/study', null, '문제 풀이'],
+  ['/words', /뜻 고르기 .*시작/, '어휘'],
+])('[#168] %s: 채점한 뒤에 로그인이 끝났으면 남은 답이 없어, 날짜가 바뀌어도 알리지 않는다', async (path, start, title) => {
+  const { queryClient } = open(path)
+  if (start) await press(start)
+  await pick(1)
+  await press(/^정답 확인/)
+  await screen.findByRole('button', { name: /^다음 / })
   logOut()
   await act(() => queryClient.invalidateQueries())
   await loginScreen()
   logInAs({ today: '2027-01-14' })
   await submitLogin()
-  expect(await screen.findByRole('heading', { name: '문제 풀이' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: title })).toBeTruthy()
 })
 
 test('[#168 보안] 로그인이 끝난 뒤 뒤로 가기를 눌러도 앞사람의 조회 결과가 보이지 않는다', async () => {

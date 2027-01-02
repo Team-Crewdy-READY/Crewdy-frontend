@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { routes } from '@/app/routes'
@@ -8,11 +8,15 @@ import { installMockServer } from '@/mocks/server'
 
 const realFetch = globalThis.fetch
 let failing: string | null
+/** 켜면 모든 요청이 끊긴다 */
+let offline: boolean
 /** 단어를 다 푼 상태는 가짜 데이터에 없어 여기서 만든다 */
 let wordsDone: boolean
 let called: string[]
+let queryClient: QueryClient
 beforeEach(() => {
   failing = null
+  offline = false
   wordsDone = false
   called = []
 })
@@ -30,15 +34,16 @@ function open(state: string) {
   const mockFetch = globalThis.fetch
   globalThis.fetch = async (input, init) => {
     called.push(String(input))
-    if (input === failing) throw new TypeError('offline')
+    if (offline || input === failing) throw new TypeError('offline')
     const response = await mockFetch(input, init)
     if (!wordsDone || input !== '/api/words/today') return response
     const { items } = await response.json()
     return Response.json({ items: items.map((item: object) => ({ ...item, result: { correct: true } })) })
   }
   const router = createMemoryRouter(routes, { initialEntries: ['/'] })
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
@@ -166,6 +171,49 @@ test.each([
   failing = null
   fireEvent.click(await button('다시 시도'))
   expect(await screen.findByText(content)).toBeTruthy()
+})
+
+test.each(['l2', 'noweak', 'lesson'])('[API명세서 1-6] %s: 연결이 끊긴 채 다시 불러도 보던 홈이 그대로 남는다', async (state) => {
+  open(state)
+  await button('오늘의 학습 시작')
+  await screen.findByRole('link', { name: /어휘/ })
+  await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0))
+  const before = document.body.textContent
+  offline = true
+  await act(async () => {
+    await queryClient.invalidateQueries()
+    // 화면은 조회가 끝난 다음 차례에 그려진다
+    await new Promise((done) => setTimeout(done, 20))
+  })
+  expect(queryClient.getQueryCache().getAll().filter(({ state }) => state.status === 'error').length).toBeGreaterThan(4)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(document.body.textContent).toBe(before)
+})
+
+test('[화면설계 3-4] 오늘 결과에서 세트를 다시 부르지 못했고 복습과 어휘를 받은 적이 없으면, 끝없이 불러오지 않고 줄을 숨긴다', async () => {
+  const router = open('l2done')
+  await screen.findByRole('link', { name: /어휘/ })
+  await act(() => router.navigate('/progress'))
+  for (const key of ['reviews', 'words']) queryClient.removeQueries({ queryKey: [key] })
+  offline = true
+  await act(() => router.navigate('/study/result'))
+  await act(() => new Promise((done) => setTimeout(done, 30)))
+  expect(screen.getByRole('heading', { name: '오늘의 학습 완료' })).toBeTruthy()
+  expect(screen.getByRole('region', { name: '나머지 할 일' }).textContent).toBe('')
+})
+
+test('[API명세서 7-2] 세트를 다시 열지 못했으면 어휘를 먼저 부르지 않는다', async () => {
+  open('l2')
+  await screen.findByRole('link', { name: /어휘/ })
+  failing = '/api/study/today'
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: ['study'] })
+    await new Promise((done) => setTimeout(done, 20))
+  })
+  called = []
+  await act(() => queryClient.refetchQueries({ type: 'active', queryKey: ['words'] }))
+  expect(called).not.toContain('/api/words/today')
+  expect(await button('오늘의 학습 시작')).toBeTruthy()
 })
 
 test('[인수 조건 16] 23:50에 홈을 열면 종료 알림이 보이고, 다 푼 사람에게는 보이지 않는다', async () => {

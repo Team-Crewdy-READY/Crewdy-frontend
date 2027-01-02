@@ -16,17 +16,18 @@ export function TodayCard() {
         오늘의 학습
       </h2>
       {study.isPending && <LoadingState />}
-      {study.isError && <ErrorState message="오늘의 문제를 불러오지 못했어요" onRetry={() => study.refetch()} />}
-      {study.isSuccess && <TodayContent set={study.data} />}
+      {/* 이미 받은 것이 있으면 다시 부르다 실패해도 둔다 (API명세서 1-6) */}
+      {!study.data && study.isError && <ErrorState message="오늘의 문제를 불러오지 못했어요" onRetry={() => study.refetch()} />}
+      {study.data && <TodayContent set={study.data} opened={study.isSuccess} />}
     </section>
   )
 }
 
-function TodayContent({ set }: { set: StudySet }) {
+/** opened: 오늘 세트를 열었다. 복습과 어휘는 그다음에만 부른다 (API명세서 4-1, 7-2) */
+function TodayContent({ set, opened }: { set: StudySet; opened: boolean }) {
   const navigate = useNavigate()
-  // 세트가 온 뒤에만 그리므로 바로 켠다
-  const reviews = useTodayReviews(true)
-  const words = useTodayWords(true)
+  const reviews = useTodayReviews(opened)
+  const words = useTodayWords(opened)
   const state = todayState(set)
   const bigButton = (label: string, to: string) => (
     <Button className="w-full py-4" onClick={() => navigate(to)}>
@@ -34,7 +35,7 @@ function TodayContent({ set }: { set: StudySet }) {
     </Button>
   )
   const nextButton = (kind: 'done' | 'empty') => {
-    if (reviews.isPending || words.isPending) return <LoadingState />
+    if (reviews.isLoading || words.isLoading) return <LoadingState />
     const { label, to } = nextTask(kind, reviews.data, words.data)
     return bigButton(label, to)
   }
