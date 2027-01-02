@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ApiError } from '@/shared/api/client'
 
 interface SolvingSet<Item> {
@@ -21,11 +21,16 @@ export function useSolvingSet<Item extends { itemId: number; result: object | nu
   const [currentId, setCurrentId] = useState<number | null>(null)
   const [closedDate, setClosedDate] = useState<string | null>(null)
   const [stopped, setStopped] = useState<'SET_CLOSED' | 'QUESTION_HIDDEN' | null>(null)
+  // 지금 연 문제. 보내다가 나가서 다른 문제로 갔으면, 앞 문제가 숨겨졌다는 늦은 응답은 알리지 않는다
+  const openedId = useRef<number | undefined>(undefined)
 
   // 로그인이 끝나 조회 결과를 지웠으면 들고 있던 것도 보이지 않는다
   const set = latest && (held ?? latest)
   const item = set?.items.find(({ itemId }) => itemId === currentId) ?? set?.items.find(({ result }) => !result)
-  const findNext = (from = set) => from?.items.find(({ itemId, result }) => !result && itemId !== item?.itemId)
+  // 보내다가 나가서 같은 문제를 다시 열었으면, 늦게 온 채점이 그 문제를 푼 것으로 바꿔도 고르던 답을 두고 머문다
+  if (currentId === null && item) setCurrentId(item.itemId)
+  // 연 문제가 숨겨져 세트에서 빠졌으면 item은 벌써 다음 문제다. 그것을 건너뛰지 않게 연 문제의 번호로 뺀다
+  const findNext = (from = set) => from?.items.find(({ itemId, result }) => !result && itemId !== (currentId ?? item?.itemId))
 
   /** 날짜가 바뀌어 닫힌 세트인데 새 세트를 아직 못 받았다. 이 세트를 다시 열지 않는다 */
   const isClosed = latest !== undefined && latest.date === closedDate
@@ -37,6 +42,7 @@ export function useSolvingSet<Item extends { itemId: number; result: object | nu
 
   /** 그 문제를 연다. null이면 안 푼 첫 문제다 */
   function open(itemId: number | null) {
+    openedId.current = itemId ?? latest?.items.find(({ result }) => !result)?.itemId
     setHeld(null)
     setStopped(null)
     setCurrentId(itemId)
@@ -49,6 +55,7 @@ export function useSolvingSet<Item extends { itemId: number; result: object | nu
   }
 
   async function submit(itemId: number, send: () => Promise<NonNullable<Item['result']>>): Promise<NonNullable<Item['result']>> {
+    openedId.current = itemId
     setCurrentId(itemId)
     setHeld(set ?? null)
     let graded: NonNullable<Item['result']>
@@ -60,7 +67,7 @@ export function useSolvingSet<Item extends { itemId: number; result: object | nu
       const now = code === 'ALREADY_ANSWERED' ? (await reload()).data : undefined
       const saved = now?.items.find((one) => one.itemId === itemId)?.result
       if (code === 'SET_CLOSED' || (now && now.date !== set?.date)) close()
-      if (code === 'QUESTION_HIDDEN') setStopped(code)
+      if (code === 'QUESTION_HIDDEN' && openedId.current === itemId) setStopped(code)
       if (!saved) throw error
       graded = saved
     }
