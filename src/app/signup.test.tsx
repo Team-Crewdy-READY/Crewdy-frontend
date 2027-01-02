@@ -1,4 +1,4 @@
-import { onlineManager, QueryClientProvider } from '@tanstack/react-query'
+import { focusManager, onlineManager, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -35,6 +35,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup()
   onlineManager.setOnline(true)
+  focusManager.setFocused(undefined)
   vi.useRealTimers()
   vi.restoreAllMocks()
   globalThis.fetch = realFetch
@@ -63,6 +64,8 @@ const input = (label: string | RegExp) => screen.getByLabelText<HTMLInputElement
 const type = async (label: string | RegExp, value: string) => fireEvent.change(await screen.findByLabelText(label), { target: { value } })
 const check = async (name: RegExp) => fireEvent.click(await screen.findByRole('checkbox', { name }))
 const postsOf = (path: string) => sent.filter(({ request }) => request === path)
+/** 메일 앱에 다녀온다. 열린 조회를 다시 부른다 */
+const comeBack = () => act(async () => { focusManager.setFocused(false); focusManager.setFocused(true) })
 const alerts = () => screen.queryAllByRole('alert').map(({ textContent }) => textContent)
 /** 버튼이 막혀도 Enter로는 낼 수 있다. 요청이 나갈 틈을 준 뒤에 센다 */
 const submitAgain = (label: string) =>
@@ -162,7 +165,7 @@ test.each([
   expect(postsOf('POST /api/auth/signup')).toEqual([])
 })
 
-test.each([['30자 이름과 10자 비밀번호', '가'.repeat(30), ' 23456789 '], ['64자 비밀번호', '김', '😀'.repeat(64)]])('[D-097] %s는 그대로 보낸다', async (_, name, password) => {
+test.each([['30자 이름과 10자 비밀번호', '가'.repeat(30), ' 23456789 '], ['이모지 30자 이름', '😀'.repeat(30), PASSWORD], ['64자 비밀번호', '김', '😀'.repeat(64)]])('[D-097] %s는 그대로 보낸다', async (_, name, password) => {
   open('/signup')
   await toStep2()
   await fill({ name, password })
@@ -216,6 +219,39 @@ test('[화면설계 3-10] 너무 자주 청하면 남은 시간을 보이고, �
   expect(alerts()).toEqual(['조금 전에 번호를 보냈어요. 먼저 받은 번호는 만료되기 전까지 쓸 수 있어요.'])
   await press('받은 번호가 있어요')
   expect(await screen.findByLabelText(CODE)).toBeTruthy()
+})
+
+test('[화면설계 3-10] 기다릴 시간이 지나면 조금 전에 보냈다는 글을 지운다', async () => {
+  broken['POST /api/auth/email-codes'] = reply(429, 'TOO_MANY_ATTEMPTS', { headers: { 'Retry-After': '1' } })
+  open('/signup')
+  await agree()
+  await type('이메일', EMAIL)
+  await press('인증번호 받기')
+  await vi.waitFor(() => expect(alerts()).toHaveLength(1))
+  await vi.waitFor(() => expect(alerts()).toEqual([]), 3_000)
+  expect((await button('인증번호 받기')).disabled).toBe(false)
+})
+
+test('[화면설계 3-10] 번호를 받지 못한 뒤 이메일을 고치면 전의 오류를 지운다', async () => {
+  broken['POST /api/auth/email-codes'] = reply(500, 'INTERNAL_ERROR')
+  open('/signup')
+  await agree()
+  await type('이메일', EMAIL)
+  await press('인증번호 받기')
+  await vi.waitFor(() => expect(alerts()).toHaveLength(1))
+  await type('이메일', 'other@example.com')
+  expect(alerts()).toEqual([])
+  expect(await button('인증번호 받기')).toBeTruthy()
+})
+
+test('[화면설계 3-10] 내 정보를 받지 못한 채 메일 앱에 다녀와도 가입 화면을 걷지 않는다', async () => {
+  broken['GET /api/me'] = reply(500, 'INTERNAL_ERROR')
+  open('/signup')
+  const box = await screen.findByLabelText('이메일')
+  broken['GET /api/me'] = () => new Promise(() => {})
+  await comeBack()
+  expect(sent.filter(({ request }) => request === 'GET /api/me')).toHaveLength(2)
+  expect(box.isConnected).toBe(true)
 })
 
 test('[D-094] 메일 한도에 닿으면 내일 다시 하라고 알린다', async () => {
@@ -495,6 +531,39 @@ test('[#171] 가입을 보내는 사이 다른 탭의 계정이 먼저 와도 �
   await answer(Response.json({ ...me, accountId: 2, goal: null }))
   expect(await screen.findByRole('heading', { name: '목표 설정' })).toBeTruthy()
   expect(queryClient.getQueryData(['me'])).toMatchObject({ accountId: 2 })
+})
+
+test('[#171] 가입하기 전에 떠난 내 정보 조회가 가입한 뒤 401로 와도 목표 설정에 머문다', async () => {
+  const { router } = open('/signup')
+  await toStep2()
+  await fill()
+  const answer = hold('GET /api/me')
+  await comeBack()
+  delete broken['GET /api/me']
+  await press('가입하기')
+  await screen.findByRole('heading', { name: '목표 설정' })
+  await answer(reply(401, 'UNAUTHENTICATED')())
+  await act(() => new Promise((done) => setTimeout(done, 50)))
+  expect(router.state.location.pathname).toBe('/goal')
+})
+
+test('[D-099] 2단계에서 글이 바뀐 채 다시 불러와도, 읽지 않은 새 글이 아니라 읽은 글의 버전을 보낸다', async () => {
+  const { queryClient } = open('/signup')
+  await agree()
+  await type('이메일', EMAIL)
+  await press('받은 번호가 있어요')
+  await screen.findByLabelText(CODE)
+  await fill()
+  broken['GET /api/auth/consent'] = () => Response.json({ version: 'v2', items: [] })
+  await comeBack()
+  await vi.waitFor(() => expect(queryClient.getQueryData(['consent'])).toMatchObject({ version: 'v2' }))
+  await press('다시 받기')
+  await vi.waitFor(() => expect(postsOf('POST /api/auth/email-codes')).toHaveLength(1))
+  await button(/^다시 받기 \(/)
+  await fill()
+  await press('가입하기')
+  await vi.waitFor(() => expect(postsOf('POST /api/auth/signup')).toHaveLength(1))
+  for (const path of ['POST /api/auth/email-codes', 'POST /api/auth/signup']) expect(postsOf(path)[0]!.body).toMatchObject({ consentVersion: '2026-12-v1' })
 })
 
 test('[화면설계 3-10] 500이면 값을 남기고 다시 시도할 수 있다. 서버가 준 칸의 이유도 보인다', async () => {
