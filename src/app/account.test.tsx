@@ -1,4 +1,4 @@
-import { focusManager, QueryClientProvider } from '@tanstack/react-query'
+import { focusManager, onlineManager, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -11,6 +11,7 @@ import { routes } from './routes'
 
 const realFetch = globalThis.fetch
 const PASSWORD = 'toeic12345'
+const SCORE = '목표 점수 (선택) · 10~990점, 5점 단위'
 /** 여기 넣은 주소는 가짜 서버 대신 이 답을 준다 */
 let broken: Record<string, () => Response | Promise<Response>>
 let sent: string[]
@@ -29,6 +30,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  onlineManager.setOnline(true)
   vi.useRealTimers()
   globalThis.fetch = realFetch
 })
@@ -57,13 +59,16 @@ test.each([
   [' Admin@example.com ', '문제 목록'],
 ])('[FR-ACC-002] %s로 로그인하면 역할별 첫 화면이 열린다', async (email, title) => {
   session.isOpen = false
-  open('/login')
+  const { router } = open('/login')
   await screen.findByLabelText('이메일')
   sent = []
   await logIn(email, PASSWORD)
   expect(await heading(title)).toBeTruthy()
   // 바뀐 CSRF 쿠키를 받는다 (API명세서 1-1)
   expect(sent.slice(0, 2)).toEqual(['POST /api/auth/login', 'GET /api/me'])
+  // 뒤로 가도 로그인 화면이 다시 나오지 않는다
+  await act(() => router.navigate(-1))
+  expect(router.state.location.pathname).toBe('/progress')
 })
 
 test('[화면설계 3-10] 틀리면 어느 쪽인지 알리지 않고 넣은 값을 남긴다', async () => {
@@ -121,6 +126,7 @@ test('[화면설계 3-10] 빈칸이면 보내지 않고 그 칸 아래에 알린
   broken['/api/auth/login'] = () => Response.json({ code: 'INVALID_INPUT', message: '', fields: [{ name: 'email', message: '이메일을 다시 봐 주세요.' }] }, { status: 400 })
   await logIn('learner', PASSWORD)
   expect(await screen.findByText('이메일을 다시 봐 주세요.')).toBeTruthy()
+  expect(screen.queryByText(/로그인하지 못했어요/)).toBeNull()
   expect(['이메일', '비밀번호'].map((label) => screen.getByLabelText(label).getAttribute('aria-invalid') === 'true')).toEqual([true, false])
   expect(valueOf('이메일')).toBe('learner')
   expect(screen.queryByText('비밀번호를 넣어 주세요.')).toBeNull()
@@ -156,6 +162,8 @@ test.each([['성공', undefined], ['이미 끝나 있었음 (401)', reply(401, '
   if (answer) broken['/api/auth/logout'] = answer
   await press('로그아웃')
   expect(await heading('로그인')).toBeTruthy()
+  // 바뀐 CSRF 쿠키를 받는다 (API명세서 1-1)
+  expect(sent.slice(sent.indexOf('POST /api/auth/logout'))).toContain('GET /api/me')
   expect(router.state.location.state).toBeNull()
   // 동의의 글은 누구에게나 같고 로그인하지 않아도 받는 것이라 남아도 된다
   const left = queryClient.getQueryCache().getAll().filter(({ state }) => state.data !== undefined)
@@ -225,7 +233,7 @@ test('[#171] 동의의 글을 읽지 못했으면 켤 수 없지만 끌 수는 �
 
 test('[화면설계 3-10] 동의의 글은 글자로만 그리고, 표는 항목별 목록으로 보인다', async () => {
   const detail = [{ kind: 'TEXT', text: '<b>글</b>' }, { kind: 'LIST', items: [{ text: '보관', items: ['안쪽 글'] }] }, { kind: 'TABLE', headers: ['항목', '기간'], rows: [['이름', '탈퇴할 때까지']] }]
-  broken['/api/auth/consent'] = () => Response.json({ version: 'v', items: [{ code: 'AI_ANALYSIS', required: false, label: '동의', description: '덧붙인 글', detail }] })
+  broken['/api/auth/consent'] = () => Response.json({ version: 'v', items: [{ code: 'PRIVACY', required: true, label: '개인정보' }, { code: 'AI_ANALYSIS', required: false, label: '동의', description: '덧붙인 글', detail }] })
   open('/me')
   expect(await screen.findByText('<b>글</b>')).toBeTruthy()
   for (const text of ['덧붙인 글', '보관', '안쪽 글']) expect(screen.getByText(text)).toBeTruthy()
@@ -241,6 +249,7 @@ test('[화면설계 3-10] 보내는 동안 다시 눌러도 한 번만 보낸다
   const button = await screen.findByRole<HTMLButtonElement>('button', { name: '로그인하는 중' })
   expect(button.disabled).toBe(true)
   fireEvent.submit(button.form!)
+  await act(() => new Promise((done) => setTimeout(done, 20)))
   expect(sent.filter((one) => one === 'POST /api/auth/login')).toHaveLength(1)
 })
 
@@ -254,6 +263,8 @@ test.each([
   await logIn('learner@example.com', PASSWORD)
   expect((await screen.findByRole('alert')).textContent).toContain('로그인하지 못했어요')
   expect(valueOf('비밀번호')).toBe(PASSWORD)
+  // 제출 버튼이어야 고쳐 쓰고 Enter로도 보낸다
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '다시 시도' }).type).toBe('submit')
   broken = {}
   await press('다시 시도')
   expect(await heading('홈')).toBeTruthy()
@@ -328,6 +339,182 @@ test('[#171] 로그아웃하는 중에는 AI 분석을 바꿀 수 없다', async
   fireEvent.click(await toggle())
   expect(sent).not.toContain('PUT /api/me/ai-consent')
   answer(new Response(null, { status: 204 }))
+  expect(await heading('로그인')).toBeTruthy()
+})
+
+test('[#171] 동의를 저장하지 못한 뒤 로그아웃하는 중에는 [다시 시도]로도 보내지 않는다', async () => {
+  broken['/api/me/ai-consent'] = reply(500, 'INTERNAL_ERROR')
+  let answer = (_response: Response) => {}
+  broken['/api/auth/logout'] = () => new Promise((resolve) => { answer = resolve })
+  open('/me')
+  fireEvent.click(await toggle())
+  const retry = await screen.findByRole<HTMLButtonElement>('button', { name: '다시 시도' })
+  await vi.waitFor(() => expect(retry.disabled).toBe(false))
+  sent = []
+  await press('로그아웃')
+  await vi.waitFor(() => expect(sent).toEqual(['POST /api/auth/logout']))
+  await vi.waitFor(async () => expect((await toggle()).disabled).toBe(true))
+  fireEvent.click(retry)
+  await act(() => new Promise((done) => setTimeout(done, 20)))
+  expect(sent).toEqual(['POST /api/auth/logout'])
+  // 로그아웃하지 못하면 다시 누를 수 있다
+  answer(reply(500, 'INTERNAL_ERROR')())
+  await screen.findByText('로그아웃하지 못했어요')
+  await vi.waitFor(() => expect(retry.disabled).toBe(false))
+})
+
+test('[#171 보안] 로그아웃한 뒤에 늦게 온 목표 저장의 응답이 앞사람을 되살리지 않는다', async () => {
+  let loggedOut = (_response: Response) => {}
+  let saved = (_response: Response) => {}
+  broken['/api/auth/logout'] = () => new Promise((resolve) => { loggedOut = resolve })
+  broken['/api/me/goal'] = () => new Promise((resolve) => { saved = resolve })
+  const { router } = open('/me')
+  await press('로그아웃')
+  await act(() => router.navigate('/goal'))
+  await type(SCORE, '700')
+  await press('저장하기')
+  await vi.waitFor(() => expect(sent).toContain('PUT /api/me/goal'))
+  broken['/api/me'] = reply(401, 'UNAUTHENTICATED')
+  loggedOut(new Response(null, { status: 204 }))
+  await heading('로그인')
+  // 앞사람의 홈으로 갔다가 401을 받고 돌아와도 안 된다. 그래서 마지막 주소가 아니라 지나간 주소를 본다
+  const passed: string[] = []
+  router.subscribe(({ location }) => { passed.push(location.pathname) })
+  saved(Response.json(me))
+  await act(() => new Promise((done) => setTimeout(done, 20)))
+  expect(passed).toEqual([])
+})
+
+test.each([
+  ['목표', '/goal', '/api/me/goal', async () => { await type(SCORE, '700'); await press('저장하기') }],
+  ['동의', '/me', '/api/me/ai-consent', async () => { fireEvent.click(await toggle()) }],
+])('[#171 보안] 다른 사람이 로그인한 뒤에 늦게 온 %s 저장의 응답이 그 사람의 정보를 덮지 않는다', async (_, page, path, save) => {
+  let saved = (_response: Response) => {}
+  broken[path] = () => new Promise((resolve) => { saved = resolve })
+  const { queryClient } = open(page)
+  await save()
+  await vi.waitFor(() => expect(sent).toContain(`PUT ${path}`))
+  const before = structuredClone(me)
+  broken['/api/me'] = reply(401, 'UNAUTHENTICATED')
+  await act(() => queryClient.invalidateQueries({ queryKey: ['me'] }))
+  await heading('로그인')
+  delete broken['/api/me']
+  await logIn('admin@example.com', PASSWORD)
+  await heading('문제 목록')
+  // 곧 다시 불러 돌아와도 안 된다. 그래서 마지막 값이 아니라 지나간 값을 본다
+  const seen: unknown[] = []
+  queryClient.getQueryCache().subscribe(({ query }) => { if (query.queryKey[0] === 'me') seen.push((query.state.data as typeof me | undefined)?.accountId) })
+  saved(Response.json(before))
+  await act(() => new Promise((done) => setTimeout(done, 20)))
+  expect(seen.filter((accountId) => accountId !== 9)).toEqual([])
+})
+
+test.each([
+  ['먼저 와도', false],
+  ['먼저 오고, 그 계정으로 다시 부른 것이 로그인보다 늦게 와도', true],
+])('[#171] 로그인을 보내는 사이 다른 탭의 계정이 %s, 방금 로그인한 계정으로 바뀐다', async (_, heldBack) => {
+  session.isOpen = false
+  const { queryClient } = open('/login')
+  await screen.findByLabelText('이메일')
+  const settle = () => act(() => new Promise((done) => setTimeout(done, 30)))
+  const mine = structuredClone(me)
+  const other = () => Response.json({ ...mine, accountId: 99 })
+  let answer = (_response: Response) => {}
+  let late = (_response: Response) => {}
+  broken['/api/auth/login'] = () => new Promise((resolve) => { answer = resolve })
+  await logIn('learner@example.com', PASSWORD)
+  await vi.waitFor(() => expect(sent).toContain('POST /api/auth/login'))
+  // 다른 탭에서 다른 계정으로 로그인했다
+  session.isOpen = true
+  broken['/api/me'] = other
+  await act(() => queryClient.invalidateQueries({ queryKey: ['me'] }))
+  await heading('홈')
+  await settle()
+  if (heldBack) {
+    broken['/api/me'] = () => new Promise((resolve) => { late = resolve })
+    void queryClient.invalidateQueries({ queryKey: ['me'] })
+    await settle()
+  }
+  expect(queryClient.getQueryData<typeof me>(['me'])?.accountId).toBe(99)
+  // 이제 서버의 세션은 방금 로그인한 계정이다
+  broken['/api/me'] = () => Response.json(mine)
+  answer(Response.json(mine))
+  await settle()
+  expect(queryClient.getQueryData<typeof me>(['me'])?.accountId).toBe(mine.accountId)
+  // 곧 다시 불러 돌아와도 안 된다. 그래서 지나간 값을 본다
+  const seen: unknown[] = []
+  queryClient.getQueryCache().subscribe(({ query }) => { if (query.queryKey[0] === 'me') seen.push((query.state.data as typeof me | undefined)?.accountId) })
+  late(other())
+  await settle()
+  expect(seen).not.toContain(99)
+})
+
+test('[API명세서 1-6] 연결이 이어지면 열린 화면을 다시 부른다', async () => {
+  open('/me')
+  await heading('내 정보')
+  await vi.waitFor(async () => expect((await toggle()).disabled).toBe(false))
+  onlineManager.setOnline(false)
+  sent = []
+  act(() => onlineManager.setOnline(true))
+  await vi.waitFor(() => expect(sent).toContain('GET /api/me'))
+})
+
+test('[API명세서 1-6] 연결이 끊긴 채 앱을 열면 알리고, 이어지면 다시 시도할 수 있다', async () => {
+  onlineManager.setOnline(false)
+  broken['/api/me'] = () => Promise.reject(new TypeError('offline'))
+  open('/me')
+  expect((await screen.findByRole('alert')).textContent).toContain('불러오지 못했어요')
+  onlineManager.setOnline(true)
+  broken = {}
+  await press('다시 시도')
+  expect(await heading('내 정보')).toBeTruthy()
+})
+
+test('[API명세서 1-6] 연결이 끊긴 채 로그인하면 값을 남기고 알리며, 이어지면 다시 시도할 수 있다', async () => {
+  session.isOpen = false
+  open('/login')
+  await screen.findByLabelText('이메일')
+  onlineManager.setOnline(false)
+  broken['/api/auth/login'] = () => Promise.reject(new TypeError('offline'))
+  await logIn('learner@example.com', PASSWORD)
+  expect((await screen.findByRole('alert')).textContent).toContain('로그인하지 못했어요')
+  expect([valueOf('이메일'), valueOf('비밀번호')]).toEqual(['learner@example.com', PASSWORD])
+  onlineManager.setOnline(true)
+  broken = {}
+  await press('다시 시도')
+  expect(await heading('홈')).toBeTruthy()
+})
+
+test('[API명세서 1-6] 연결이 끊긴 채 다른 앱에 다녀와도 넣던 목표가 남고, 저장하면 알린다', async () => {
+  open('/goal')
+  await type(SCORE, '700')
+  onlineManager.setOnline(false)
+  broken['/api/me'] = broken['/api/me/goal'] = () => Promise.reject(new TypeError('offline'))
+  act(() => { focusManager.setFocused(false); focusManager.setFocused(true) })
+  await act(() => new Promise((done) => setTimeout(done, 20)))
+  focusManager.setFocused(undefined)
+  expect(valueOf(SCORE)).toBe('700')
+  await press('저장하기')
+  expect((await screen.findByRole('alert')).textContent).toContain('저장하지 못했어요')
+  expect(valueOf(SCORE)).toBe('700')
+  // 제출 버튼이어야 고쳐 쓰고 Enter로도 보낸다
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '다시 시도' }).type).toBe('submit')
+  onlineManager.setOnline(true)
+  broken = {}
+  await press('다시 시도')
+  await vi.waitFor(() => expect(me.goal?.targetScore).toBe(700))
+})
+
+test('[화면설계 3-11] 연결이 끊긴 채 로그아웃하면 알리고, 이어지면 다시 시도할 수 있다', async () => {
+  open('/me')
+  await heading('내 정보')
+  onlineManager.setOnline(false)
+  broken['/api/auth/logout'] = () => Promise.reject(new TypeError('offline'))
+  await press('로그아웃')
+  expect((await screen.findByRole('alert')).textContent).toBe('로그아웃하지 못했어요')
+  onlineManager.setOnline(true)
+  broken = {}
+  await press('다시 시도')
   expect(await heading('로그인')).toBeTruthy()
 })
 

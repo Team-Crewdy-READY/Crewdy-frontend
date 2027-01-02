@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { ApiError } from '@/shared/api/client'
 import { Button } from '@/shared/ui/Button'
 import { ErrorState } from '@/shared/ui/ErrorState'
@@ -29,7 +29,6 @@ const DATE_ERROR = '오늘이나 그 뒤의 날짜를 골라 주세요.'
 const isScore = (score: number) => score >= 10 && score <= 990 && score % 5 === 0
 
 export function GoalForm({ goal, today, dailyCountNote, pending, error, onSave }: GoalFormProps) {
-  const formRef = useRef<HTMLFormElement>(null)
   const [invalid, setInvalid] = useState<Record<string, string | undefined>>({})
   const serverFields = error instanceof ApiError ? error.fields : []
   const errorOf = (name: string) => invalid[name] ?? serverFields.find((field) => field.name === name)?.message
@@ -70,7 +69,7 @@ export function GoalForm({ goal, today, dailyCountNote, pending, error, onSave }
   }
 
   return (
-    <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-6">
+    <form noValidate onSubmit={submit} className="flex flex-col gap-6">
       <Input
         name="targetScore"
         label="목표 점수 (선택) · 10~990점, 5점 단위"
@@ -98,7 +97,7 @@ export function GoalForm({ goal, today, dailyCountNote, pending, error, onSave }
         {dailyCountNote && <p className="text-small text-muted">{dailyCountNote}</p>}
       </fieldset>
       {error && serverFields.length === 0 ? (
-        <ErrorState message="저장하지 못했어요. 넣은 값은 그대로 있어요." onRetry={() => formRef.current?.requestSubmit()} />
+        <ErrorState message="저장하지 못했어요. 넣은 값은 그대로 있어요." />
       ) : (
         <Button type="submit" pending={pending}>
           {pending ? '저장하는 중' : '저장하기'}

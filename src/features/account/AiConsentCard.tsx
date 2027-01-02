@@ -41,7 +41,7 @@ export function AiConsentCard({ aiConsent, hasAiAnalysis }: AiConsentCardProps) 
       }
     >
       {/* 누른 값을 다시 보낸다. 지금 값의 반대를 보내면, 저장은 됐는데 응답만 끊겼을 때 거꾸로 바뀐다 */}
-      {save.isError && <ErrorState message="바꾸지 못했어요" onRetry={() => save.mutate(save.variables)} />}
+      {save.isError && <ErrorState message="바꾸지 못했어요" disabled={busy} onRetry={() => save.mutate(save.variables)} />}
       {save.isSuccess && <output className="block rounded-lg bg-selected p-3 text-small">{aiConsent ? SAVED_ON : SAVED_OFF + (hasAiAnalysis ? LAST_ANALYSIS : '')}</output>}
       {consent.isPending && <LoadingState />}
       {consent.isError && !text && <ErrorState onRetry={() => consent.refetch()} />}

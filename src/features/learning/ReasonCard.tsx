@@ -30,8 +30,8 @@ export function ReasonCard() {
         </div>
       ))}
       {needsProgress && progress.isPending && <LoadingState />}
-      {needsProgress && progress.isError && <ErrorState onRetry={() => progress.refetch()} />}
-      {needsProgress && progress.isSuccess && <p className="text-small text-muted">{noWeakMessage(progress.data)}</p>}
+      {needsProgress && !progress.data && progress.isError && <ErrorState onRetry={() => progress.refetch()} />}
+      {needsProgress && progress.data && <p className="text-small text-muted">{noWeakMessage(progress.data)}</p>}
       {rest.length > 0 && (
         <details className="group border-t border-line">
           <summary className="flex min-h-touch cursor-pointer list-none items-center justify-between gap-2 py-2 text-small font-bold text-primary [&::-webkit-details-marker]:hidden">
