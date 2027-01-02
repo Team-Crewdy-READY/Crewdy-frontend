@@ -15,7 +15,7 @@ interface RowProps<T> {
   children: (data: T) => ReactNode
 }
 
-/** 한 줄이 안 와도 다른 줄은 그대로 쓴다 */
+/** 한 줄이 안 와도 다른 줄은 그대로 쓴다. 이미 받은 것이 있으면 다시 부르다 실패해도 둔다 (API명세서 1-6) */
 function Row<T>({ name, query, children }: RowProps<T>) {
   if (query.isPending) {
     return (
@@ -24,7 +24,7 @@ function Row<T>({ name, query, children }: RowProps<T>) {
       </div>
     )
   }
-  if (query.isError) {
+  if (query.data === undefined && query.isError) {
     return (
       <div className={card}>
         <ErrorState message={`${name} 불러오지 못했어요`} onRetry={() => query.refetch()} />
@@ -61,28 +61,28 @@ export function HomeLinks({ look = 'row' }: { look?: 'row' | 'button' }) {
   const words = useTodayWords(study.isSuccess)
   return (
     <section aria-label="나머지 할 일" className={`flex flex-col ${isRow ? 'gap-4' : 'gap-2'}`}>
-      {/* 복습과 어휘는 오늘 세트를 연 다음에 부르므로, 세트가 안 오면 보일 것이 없다 */}
-      {!study.isError && (
-        <>
-          <Row name="오늘 복습을" query={reviews}>
-            {({ items, restCount }) =>
-              items.length + restCount > 0 &&
-              link(
-                '/reviews',
-                <>
-                  {items.length > 0 ? `오늘 복습 ${items.length}문제` : '오늘 복습 완료'}
-                  {isRow && restCount > 0 && <span className="block text-small text-muted">나머지 {restCount}개는 다음에 나와요</span>}
-                </>,
-              )
-            }
-          </Row>
-          <Row name="어휘를" query={words}>
-            {({ items }) => {
-              const left = items.filter(({ result }) => !result).length
-              return items.length > 0 && link('/words', left > 0 ? `어휘 뜻 고르기 ${left}개` : '오늘 어휘 완료')
-            }}
-          </Row>
-        </>
+      {/* 복습과 어휘는 오늘 세트를 연 다음에 부른다. 세트가 안 오면 전에 받은 줄만 보인다 */}
+      {(reviews.data || !study.isError) && (
+        <Row name="오늘 복습을" query={reviews}>
+          {({ items, restCount }) =>
+            items.length + restCount > 0 &&
+            link(
+              '/reviews',
+              <>
+                {items.length > 0 ? `오늘 복습 ${items.length}문제` : '오늘 복습 완료'}
+                {isRow && restCount > 0 && <span className="block text-small text-muted">나머지 {restCount}개는 다음에 나와요</span>}
+              </>,
+            )
+          }
+        </Row>
+      )}
+      {(words.data || !study.isError) && (
+        <Row name="어휘를" query={words}>
+          {({ items }) => {
+            const left = items.filter(({ result }) => !result).length
+            return items.length > 0 && link('/words', left > 0 ? `어휘 뜻 고르기 ${left}개` : '오늘 어휘 완료')
+          }}
+        </Row>
       )}
       {isRow && <LessonRow />}
     </section>

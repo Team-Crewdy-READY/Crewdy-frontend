@@ -385,13 +385,15 @@ test('[#171 보안] 로그아웃한 뒤에 늦게 온 목표 저장의 응답이
   expect(passed).toEqual([])
 })
 
-test('[#171 보안] 다른 사람이 로그인한 뒤에 늦게 온 목표 저장의 응답이 그 사람의 정보를 덮지 않는다', async () => {
+test.each([
+  ['목표', '/goal', '/api/me/goal', async () => { await type(SCORE, '700'); await press('저장하기') }],
+  ['동의', '/me', '/api/me/ai-consent', async () => { fireEvent.click(await toggle()) }],
+])('[#171 보안] 다른 사람이 로그인한 뒤에 늦게 온 %s 저장의 응답이 그 사람의 정보를 덮지 않는다', async (_, page, path, save) => {
   let saved = (_response: Response) => {}
-  broken['/api/me/goal'] = () => new Promise((resolve) => { saved = resolve })
-  const { queryClient } = open('/goal')
-  await type(SCORE, '700')
-  await press('저장하기')
-  await vi.waitFor(() => expect(sent).toContain('PUT /api/me/goal'))
+  broken[path] = () => new Promise((resolve) => { saved = resolve })
+  const { queryClient } = open(page)
+  await save()
+  await vi.waitFor(() => expect(sent).toContain(`PUT ${path}`))
   const before = structuredClone(me)
   broken['/api/me'] = reply(401, 'UNAUTHENTICATED')
   await act(() => queryClient.invalidateQueries({ queryKey: ['me'] }))
@@ -405,6 +407,46 @@ test('[#171 보안] 다른 사람이 로그인한 뒤에 늦게 온 목표 저�
   saved(Response.json(before))
   await act(() => new Promise((done) => setTimeout(done, 20)))
   expect(seen.filter((accountId) => accountId !== 9)).toEqual([])
+})
+
+test.each([
+  ['먼저 와도', false],
+  ['먼저 오고, 그 계정으로 다시 부른 것이 로그인보다 늦게 와도', true],
+])('[#171] 로그인을 보내는 사이 다른 탭의 계정이 %s, 방금 로그인한 계정으로 바뀐다', async (_, heldBack) => {
+  session.isOpen = false
+  const { queryClient } = open('/login')
+  await screen.findByLabelText('이메일')
+  const settle = () => act(() => new Promise((done) => setTimeout(done, 30)))
+  const mine = structuredClone(me)
+  const other = () => Response.json({ ...mine, accountId: 99 })
+  let answer = (_response: Response) => {}
+  let late = (_response: Response) => {}
+  broken['/api/auth/login'] = () => new Promise((resolve) => { answer = resolve })
+  await logIn('learner@example.com', PASSWORD)
+  await vi.waitFor(() => expect(sent).toContain('POST /api/auth/login'))
+  // 다른 탭에서 다른 계정으로 로그인했다
+  session.isOpen = true
+  broken['/api/me'] = other
+  await act(() => queryClient.invalidateQueries({ queryKey: ['me'] }))
+  await heading('홈')
+  await settle()
+  if (heldBack) {
+    broken['/api/me'] = () => new Promise((resolve) => { late = resolve })
+    void queryClient.invalidateQueries({ queryKey: ['me'] })
+    await settle()
+  }
+  expect(queryClient.getQueryData<typeof me>(['me'])?.accountId).toBe(99)
+  // 이제 서버의 세션은 방금 로그인한 계정이다
+  broken['/api/me'] = () => Response.json(mine)
+  answer(Response.json(mine))
+  await settle()
+  expect(queryClient.getQueryData<typeof me>(['me'])?.accountId).toBe(mine.accountId)
+  // 곧 다시 불러 돌아와도 안 된다. 그래서 지나간 값을 본다
+  const seen: unknown[] = []
+  queryClient.getQueryCache().subscribe(({ query }) => { if (query.queryKey[0] === 'me') seen.push((query.state.data as typeof me | undefined)?.accountId) })
+  late(other())
+  await settle()
+  expect(seen).not.toContain(99)
 })
 
 test('[API명세서 1-6] 연결이 이어지면 열린 화면을 다시 부른다', async () => {
@@ -455,6 +497,8 @@ test('[API명세서 1-6] 연결이 끊긴 채 다른 앱에 다녀와도 넣던 
   await press('저장하기')
   expect((await screen.findByRole('alert')).textContent).toContain('저장하지 못했어요')
   expect(valueOf(SCORE)).toBe('700')
+  // 제출 버튼이어야 고쳐 쓰고 Enter로도 보낸다
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '다시 시도' }).type).toBe('submit')
   onlineManager.setOnline(true)
   broken = {}
   await press('다시 시도')
