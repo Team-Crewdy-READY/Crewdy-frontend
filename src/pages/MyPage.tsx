@@ -3,6 +3,7 @@ import { AiConsentCard } from '@/features/account/AiConsentCard'
 import { LogoutButton } from '@/features/account/LogoutButton'
 import { useMe } from '@/features/account/queries'
 import { useAnalysis } from '@/features/ai/queries'
+import { InstallCard } from '@/shared/pwa/InstallCard'
 import { Button } from '@/shared/ui/Button'
 
 /** 비밀번호 변경, 목표, 탈퇴는 #178에서 더한다 (화면설계 3-11) */
@@ -21,6 +22,7 @@ export function MyPage() {
       </div>
       <p className="wrap-anywhere">{me.name}</p>
       <AiConsentCard aiConsent={me.aiConsent} hasAiAnalysis={analysis?.status === 'READY'} />
+      <InstallCard />
       <LogoutButton />
       <p className="text-small text-muted">문의할 곳은 준비하고 있어요.</p>
     </div>

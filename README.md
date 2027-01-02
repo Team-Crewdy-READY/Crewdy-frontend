@@ -36,6 +36,13 @@ pnpm dev
 - `?state=l2`를 붙이면 며칠 푼 사람으로 시작한다. 홈의 상태는 `skipped`, `solving`, `done`, `noweak`, `short`, `empty`다 (`src/mocks/scenarios.ts`). `l3`는 AI 분석에 동의하지 않은 사람이다. `closed`는 자정이 지난 화면이라 새 답을 내면 다음 날로 넘어가고, `nextday`는 넘어간 뒤다. 분석 칸은 `l2done`(기다린 뒤 AI 예시 문장), `pending`(계속 기다림), `fallback`(정해진 문장), `done`(분석 없음)이고, 개념 자료는 `lesson`에만 있다. 콘텐츠 관리는 `rights`(허락이 중지된 문제), `fewlearners`(학습한 사람이 5명보다 적음)다.
 - 답은 메모리에만 남아서 새로고침하면 처음으로 돌아간다.
 
+## 홈 화면 설치 (PWA)
+
+- 이름과 아이콘은 `public/manifest.json`과 `public/icons/`에 있다. 아이콘은 GitHub 조직의 프로필 사진으로 만들었다.
+- `public/sw.js`는 화면 파일만 기기에 저장한다. **`/api` 응답은 저장하지 않는다** (D-087). 저장하는 모양을 바꾸면 `CACHE`의 이름을 바꾼다.
+- 서비스 워커는 `pnpm build`에서만 켜진다. `pnpm dev`와 `build:mock`에서는 켜지지 않는다.
+- 새 버전은 다음에 열 때 바로 바뀐다. 열어 둔 앱에는 돌아왔을 때 알림만 보이고 저절로 새로고침하지 않는다.
+
 ## 배포
 
 구조와 순서는 docs의 시스템설계 4-1·4-2에 있다. **키는 코드에 적지 않는다.** GitHub 환경의 Secrets에만 둔다.
