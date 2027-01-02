@@ -57,6 +57,10 @@ jobs:
           node-version-file: app/.nvmrc
       - name: 빌드
         working-directory: app
+        env:
+          VITE_SENTRY_DSN: ${{ vars.SENTRY_DSN }}   # 오류를 받을 주소. 화면에 보이는 공개 값이고, 비우면 보내지 않는다
+          VITE_APP_ENV: ${{ inputs.environment }}
+          VITE_RELEASE: ${{ steps.commit.outputs.sha }}
         run: |
           pnpm install --frozen-lockfile
           pnpm build

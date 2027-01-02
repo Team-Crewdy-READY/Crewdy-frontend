@@ -1,3 +1,5 @@
+import { reportServerError } from '@/shared/errors/report'
+
 export interface FieldError {
   name: string
   message: string
@@ -68,6 +70,7 @@ export async function request<T>(method: Method, path: string, body?: unknown, t
   if (response.status === 204) return undefined as T
   const json = parse(text)
   if (!response.ok || json === null) {
+    if (response.status >= 500) reportServerError(method, path, response)
     throw new ApiError(
       response.status,
       json?.code ?? 'INTERNAL_ERROR',

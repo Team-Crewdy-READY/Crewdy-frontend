@@ -36,6 +36,13 @@ pnpm dev
 - `?state=l2`를 붙이면 며칠 푼 사람으로 시작한다. 홈의 상태는 `skipped`, `solving`, `done`, `noweak`, `short`, `empty`다 (`src/mocks/scenarios.ts`). `l3`는 AI 분석에 동의하지 않은 사람이다. `closed`는 자정이 지난 화면이라 새 답을 내면 다음 날로 넘어가고, `nextday`는 넘어간 뒤다. 분석 칸은 `l2done`(기다린 뒤 AI 예시 문장), `pending`(계속 기다림), `fallback`(정해진 문장), `done`(분석 없음)이고, 개념 자료는 `lesson`에만 있다. 콘텐츠 관리는 `rights`(허락이 중지된 문제), `fewlearners`(학습한 사람이 5명보다 적음)다.
 - 답은 메모리에만 남아서 새로고침하면 처음으로 돌아간다.
 
+## 화면 오류 (Sentry)
+
+- `VITE_SENTRY_DSN`을 넣고 빌드했을 때만 켜진다. 개발할 때와 Vercel에서는 꺼져 있다.
+- 보내는 값은 `src/shared/errors/sentry.ts`의 `toSafeEvent`에 적은 것뿐이다: 오류의 종류와 코드 위치, 화면 주소, 브라우저, 배포한 커밋, 서버 오류의 요청 번호. **값을 더할 때는 개인정보 안내도 함께 본다.**
+- 서버 오류(5xx)는 `requestId`로 Grafana의 로그를 찾는다.
+- **켜기 전에:** Sentry 프로젝트의 Security & Privacy에서 "Prevent Storing of IP Addresses"를 켠다. 접속한 IP는 앱에서 막을 수 없다.
+
 ## 배포
 
 구조와 순서는 docs의 시스템설계 4-1·4-2에 있다. **키는 코드에 적지 않는다.** GitHub 환경의 Secrets에만 둔다.
@@ -46,7 +53,7 @@ pnpm dev
 | --- | --- |
 | GitHub 환경 `demo`, `production` | `production`에는 승인자와 `main` 제한을, `demo`에는 `develop`과 `main` 제한을 건다. `production`은 스스로 승인하지 못하게 하고(Prevent self-review), 관리자도 건너뛰지 못하게 한다("Allow administrators to bypass configured protection rules"를 끈다) |
 | 두 환경의 Secrets | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `WEB_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`. OIDC 권한을 받은 환경에는 `AWS_ROLE_ARN`. 있으면 액세스 키 대신 OIDC로 접속한다 |
-| GitHub 레포 변수 | `AWS_REGION` |
+| GitHub 레포 변수 | `AWS_REGION`, `SENTRY_DSN`(아래 「화면 오류」. 비우면 꺼진다) |
 | 배포 키의 권한 | 자기 환경의 버킷에 `s3:PutObject`, 자기 환경의 배포에 `cloudfront:CreateInvalidation`. **`demo`의 키로 운영에 닿지 않아야 한다** |
 | S3 버킷 | 환경마다 하나. 퍼블릭 액세스를 모두 막고 CloudFront만 읽게 한다(OAC) |
 | CloudFront | 환경마다 하나. 기본 경로는 S3로 보내고 `deploy/cloudfront-function.js`를 뷰어 요청에 건다. `/api/*`는 백엔드로 보내고 캐시하지 않으며, 쿠키·헤더·쿼리를 넘기고 모든 메서드를 허용한다. **오류 페이지 설정은 쓰지 않는다.** 나머지 설정은 docs의 아키텍처 9-2·9-5를 따른다 |
