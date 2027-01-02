@@ -270,5 +270,37 @@ test.each([
   })
 
   expect(screen.queryByText('빠진 단어예요') === null).toBe(answered)
-  if (answered) expect(screen.getByRole('heading', { name: 'postpone' })).toBeTruthy()
+  // 빠진 단어의 바로 다음 단어를 건너뛰지 않는다
+  if (!answered) press('다음 단어')
+  expect(screen.getByRole('heading', { name: 'postpone' })).toBeTruthy()
+})
+
+test('[#164] 어휘: 보내다가 나가서 같은 단어를 다시 연 뒤 채점이 늦게 와도, 고르던 답을 두고 머물며 처음 낸 답의 채점을 보인다', async () => {
+  open()
+  await screen.findByText('1 / 20')
+  const mockFetch = globalThis.fetch
+  let arrive = () => {}
+  const late = new Promise<void>((resolve) => { arrive = resolve })
+  let sent = 0
+  globalThis.fetch = async (input, init) => {
+    if (String(input).endsWith('/answer') && ++sent === 1) await late
+    return mockFetch(input, init)
+  }
+  press('뜻 고르기 10개 시작')
+  fireEvent.click(screen.getByRole('radio', { name: /창고/ }))
+  press('정답 확인')
+  press('나가기')
+  press('뜻 고르기 10개 시작')
+  const wrong = screen.getAllByRole<HTMLInputElement>('radio')[0]!
+  fireEvent.click(wrong)
+  await act(async () => {
+    arrive()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+  expect(screen.getByRole('heading', { name: 'warehouse' })).toBeTruthy()
+  expect(screen.getAllByRole<HTMLInputElement>('radio')[0]!.checked).toBe(true)
+  press('정답 확인')
+  expect(await screen.findByRole('heading', { name: '정답이에요' })).toBeTruthy()
+  press('다음 단어')
+  expect(screen.getByRole('heading', { name: 'postpone' })).toBeTruthy()
 })

@@ -27,7 +27,10 @@ export function useSolvingSet<Item extends { itemId: number; result: object | nu
   // 로그인이 끝나 조회 결과를 지웠으면 들고 있던 것도 보이지 않는다
   const set = latest && (held ?? latest)
   const item = set?.items.find(({ itemId }) => itemId === currentId) ?? set?.items.find(({ result }) => !result)
-  const findNext = (from = set) => from?.items.find(({ itemId, result }) => !result && itemId !== item?.itemId)
+  // 보내다가 나가서 같은 문제를 다시 열었으면, 늦게 온 채점이 그 문제를 푼 것으로 바꿔도 고르던 답을 두고 머문다
+  if (currentId === null && item) setCurrentId(item.itemId)
+  // 연 문제가 숨겨져 세트에서 빠졌으면 item은 벌써 다음 문제다. 그것을 건너뛰지 않게 연 문제의 번호로 뺀다
+  const findNext = (from = set) => from?.items.find(({ itemId, result }) => !result && itemId !== (currentId ?? item?.itemId))
 
   /** 날짜가 바뀌어 닫힌 세트인데 새 세트를 아직 못 받았다. 이 세트를 다시 열지 않는다 */
   const isClosed = latest !== undefined && latest.date === closedDate

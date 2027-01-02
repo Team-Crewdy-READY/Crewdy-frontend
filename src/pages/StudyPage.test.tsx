@@ -469,7 +469,7 @@ test('[API명세서 1-6] 날짜가 바뀐 뒤 새 세트를 못 받았어도 [�
   expect(screen.getByRole<HTMLProgressElement>('progressbar').max).toBe(18)
 })
 
-test('[화면설계 2-2] 세트를 다시 못 불러와도 [다음 문제]는 빠지거나 이미 푼 문제를 다시 열지 않는다', async () => {
+test('[화면설계 2-2] 세트를 다시 못 불러와도 [다음 문제]는 빠진 문제를 바로 이어서 열지 않고, 이미 푼 문제는 다시 열지 않는다', async () => {
   open()
   await pick('모르겠어요')
   const mockFetch = globalThis.fetch
@@ -490,4 +490,34 @@ test('[화면설계 2-2] 세트를 다시 못 불러와도 [다음 문제]는 �
     fireEvent.click(await screen.findByRole('button', { name: '다음 문제' }))
     expect(screen.getByRole('region', { name: next })).toBeTruthy()
   }
+})
+
+test('[#164] 답을 보내다가 나가서 같은 문제를 다시 연 뒤 채점이 늦게 와도, 고르던 답을 두고 머물며 처음 낸 답의 채점을 보인다', async () => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  open(queryClient)
+  await pick('모르겠어요')
+  const mockFetch = globalThis.fetch
+  let arrive = () => {}
+  const late = new Promise<void>((resolve) => { arrive = resolve })
+  let sent = 0
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    if (String(input).endsWith('/answer') && ++sent === 1) await late
+    return mockFetch(input, init)
+  })
+  press('정답 확인')
+  cleanup()
+  open(queryClient)
+  await screen.findByRole('region', { name: '문제 1' })
+  fireEvent.click(screen.getAllByRole('radio')[0]!)
+  await act(async () => {
+    arrive()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+  expect(queryClient.getQueryData<StudySet>(['study', 'today'])!.items[0]!.result).toBeTruthy()
+  expect(screen.getByRole('region', { name: '문제 1' })).toBeTruthy()
+  expect(screen.getAllByRole<HTMLInputElement>('radio')[0]!.checked).toBe(true)
+  press('정답 확인')
+  expect(await screen.findByText('모르겠어요 · 내가 고른 답')).toBeTruthy()
+  press('다음 문제')
+  expect(screen.getByRole('region', { name: '문제 2' })).toBeTruthy()
 })
