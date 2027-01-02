@@ -1,5 +1,5 @@
+import { lazy } from 'react'
 import type { RouteObject } from 'react-router'
-import { QuestionListPage } from '@/pages/admin/QuestionListPage'
 import { GoalPage } from '@/pages/GoalPage'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
@@ -15,6 +15,9 @@ import { AppRoot } from './AppRoot'
 import { ForRole } from './ForRole'
 import { LearnerLayout } from './LearnerLayout'
 import { RouteError } from './RouteError'
+
+/** 관리자 화면은 따로 나눈다. ForRole이 콘텐츠 관리자인 것을 본 뒤에 받아서, 학습자는 받지 않는다 */
+const QuestionListPage = lazy(() => import('@/pages/admin/QuestionListPage').then((file) => ({ default: file.QuestionListPage })))
 
 /** 화면설계 1장. 역할이 다르면 ForRole이 막는다 */
 const screens: RouteObject[] = [

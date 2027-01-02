@@ -1,5 +1,7 @@
+import { Suspense } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { LogoutButton } from '@/features/account/LogoutButton'
+import { LoadingState } from '@/shared/ui/LoadingState'
 
 export function AdminLayout() {
   return (
@@ -17,7 +19,10 @@ export function AdminLayout() {
         </div>
       </nav>
       <main className="flex-1 p-6 max-md:min-w-0 max-md:p-4">
-        <Outlet />
+        {/* 화면의 코드를 받는 동안에도 메뉴는 남는다 */}
+        <Suspense fallback={<LoadingState />}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   )
