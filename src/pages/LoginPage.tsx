@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router'
 import { matchRoutes, Navigate, useLocation, useNavigationType } from 'react-router'
 import { AuthLink } from '@/features/account/AuthLink'
+import { Contact } from '@/features/account/Contact'
 import { homeOf } from '@/features/account/firstPath'
 import { LoginForm } from '@/features/account/LoginForm'
 import { useMe } from '@/features/account/queries'
@@ -44,7 +45,7 @@ export function LoginPage({ routes }: { routes: RouteObject[] }) {
         <AuthLink to="/signup">가입하기</AuthLink>
         <AuthLink to="/password/reset">비밀번호를 잊었어요</AuthLink>
       </div>
-      <p className="text-small text-muted">문의할 곳은 준비하고 있어요.</p>
+      <Contact />
     </div>
   )
 }

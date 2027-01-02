@@ -3,6 +3,7 @@ import { Navigate, useNavigationType } from 'react-router'
 import { AuthLink } from '@/features/account/AuthLink'
 import { CodeInput } from '@/features/account/CodeInput'
 import { ConsentChecks } from '@/features/account/ConsentChecks'
+import { Contact } from '@/features/account/Contact'
 import { codeErrorText, passwordError } from '@/features/account/emailCodeText'
 import { EmailStep } from '@/features/account/EmailStep'
 import { homeOf } from '@/features/account/firstPath'
@@ -176,6 +177,7 @@ export function SignupPage() {
           )}
         </form>
       )}
+      <Contact />
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { AuthLink } from '@/features/account/AuthLink'
 import { CodeInput } from '@/features/account/CodeInput'
+import { Contact } from '@/features/account/Contact'
 import { codeErrorText, passwordError } from '@/features/account/emailCodeText'
 import { EmailStep } from '@/features/account/EmailStep'
 import { PasswordInput } from '@/features/account/PasswordInput'
@@ -82,6 +83,7 @@ export function PasswordResetPage() {
           )}
         </form>
       )}
+      <Contact />
     </div>
   )
 }
