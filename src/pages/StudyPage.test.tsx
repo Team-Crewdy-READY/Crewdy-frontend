@@ -122,12 +122,17 @@ test('[화면설계 3-3] 답이 전해지지 않으면 고른 답을 남기고 �
   expect(await screen.findByRole('heading', { name: '아쉬워요' })).toBeTruthy()
 })
 
-test('[API명세서 1-6] 답은 저장됐는데 응답만 끊기면, 다른 답을 보내도 처음 낸 답의 채점을 보인다', async () => {
+test('[API명세서 1-6] 답은 저장됐는데 응답만 끊기면, 다른 답을 보내도 그 문제에 처음 낸 답의 채점을 보인다', async () => {
   open()
+  // 앞 문제를 먼저 푼다. 앞 문제의 채점을 대신 보이면 안 된다
+  await screen.findByRole('radio', { name: '모르겠어요' })
+  fireEvent.click(screen.getAllByRole('radio')[0]!)
+  press('정답 확인')
+  fireEvent.click(await screen.findByRole('button', { name: '다음 문제' }))
   await pick('모르겠어요')
   const mockFetch = globalThis.fetch
   failNextAnswer(async () => {
-    await mockFetch('/api/study/items/1001/answer', { method: 'POST', body: JSON.stringify({ choice: 'DONT_KNOW', elapsedMs: null }) })
+    await mockFetch('/api/study/items/1002/answer', { method: 'POST', body: JSON.stringify({ choice: 'DONT_KNOW', elapsedMs: null }) })
     throw new TypeError('offline')
   })
   press('정답 확인')
@@ -136,7 +141,7 @@ test('[API명세서 1-6] 답은 저장됐는데 응답만 끊기면, 다른 답�
   press('다시 보내기')
   expect(await screen.findByText('모르겠어요 · 내가 고른 답')).toBeTruthy()
   press('다음 문제')
-  expect(screen.getByRole('region', { name: '문제 2' })).toBeTruthy()
+  expect(screen.getByRole('region', { name: '문제 3' })).toBeTruthy()
 })
 
 test('[D-061] 풀던 도중 23:45가 되면 종료 알림이 보이고, 고른 답이 남는다', async () => {
@@ -357,7 +362,7 @@ test('[#164] 답을 내기 전에 부른 세트가 늦게 와도 채점한 상�
   expect(screen.getByRole<HTMLProgressElement>('progressbar').value).toBe(1)
 })
 
-test('[API예시 T12] 다시 보내기 전에 다음 날의 세트가 와도 풀던 문제와 고른 답이 남는다', async () => {
+test('[API예시 T12] 다시 보내기 전에 다음 날의 세트가 와도 풀던 문제와 고른 답이 남고, 다시 보내면 그 문제의 채점을 보인다', async () => {
   const { startScenario } = await import('@/mocks/scenarios')
   const { solve } = await import('@/mocks/study')
   startScenario('l2')
@@ -366,7 +371,14 @@ test('[API예시 T12] 다시 보내기 전에 다음 날의 세트가 와도 풀
   open(queryClient)
   await screen.findByRole('region', { name: '문제 6' })
   fireEvent.click(screen.getAllByRole('radio')[2]!)
-  failNextAnswer(() => Promise.reject(new TypeError('offline')))
+  const mockFetch = globalThis.fetch
+  let saved: Response | null = null
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    if (!String(input).endsWith('/answer')) return mockFetch(input, init)
+    if (saved) return saved
+    saved = await mockFetch(input, init)
+    throw new TypeError('offline')
+  })
   press('정답 확인')
   await screen.findByRole('alert')
   startScenario('nextday')
@@ -378,7 +390,9 @@ test('[API예시 T12] 다시 보내기 전에 다음 날의 세트가 와도 풀
   expect(queryClient.getQueryData<StudySet>(['study', 'today'])!.date).toBe('2027-01-14')
   expect(screen.getByRole('region', { name: '문제 6' })).toBeTruthy()
   expect(screen.getAllByRole<HTMLInputElement>('radio')[2]!.checked).toBe(true)
-  expect(screen.getByRole('button', { name: '다시 보내기' })).toBeTruthy()
+  press('다시 보내기')
+  expect(await screen.findByRole('heading', { name: '정답이에요' })).toBeTruthy()
+  expect(screen.getByRole('region', { name: '문제 6' })).toBeTruthy()
 })
 
 test('[화면설계 2-2] 마지막 남은 문제가 숨겨졌으면 알린 뒤 오늘 결과로 간다', async () => {
@@ -453,4 +467,57 @@ test('[API명세서 1-6] 날짜가 바뀐 뒤 새 세트를 못 받았어도 [�
   expect(await screen.findByRole('region', { name: '문제 1' })).toBeTruthy()
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.getByRole<HTMLProgressElement>('progressbar').max).toBe(18)
+})
+
+test('[화면설계 2-2] 세트를 다시 못 불러와도 [다음 문제]는 빠진 문제를 바로 이어서 열지 않고, 이미 푼 문제는 다시 열지 않는다', async () => {
+  open()
+  await pick('모르겠어요')
+  const mockFetch = globalThis.fetch
+  let hidden = true
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+    if (String(input).endsWith('/study/today')) return Promise.reject(new TypeError('offline'))
+    if (!hidden) return mockFetch(input, init)
+    hidden = false
+    return Promise.resolve(Response.json({ code: 'QUESTION_HIDDEN', message: '', fields: [] }, { status: 409 }))
+  })
+  press('정답 확인')
+  await screen.findByText('빠진 문제예요')
+  press('다음 문제')
+  expect(screen.getByRole('region', { name: '문제 2' })).toBeTruthy()
+  for (const next of ['문제 1', '문제 3', '문제 4']) {
+    await pick('모르겠어요')
+    press('정답 확인')
+    fireEvent.click(await screen.findByRole('button', { name: '다음 문제' }))
+    expect(screen.getByRole('region', { name: next })).toBeTruthy()
+  }
+})
+
+test('[#164] 답을 보내다가 나가서 같은 문제를 다시 연 뒤 채점이 늦게 와도, 고르던 답을 두고 머물며 처음 낸 답의 채점을 보인다', async () => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  open(queryClient)
+  await pick('모르겠어요')
+  const mockFetch = globalThis.fetch
+  let arrive = () => {}
+  const late = new Promise<void>((resolve) => { arrive = resolve })
+  let sent = 0
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    if (String(input).endsWith('/answer') && ++sent === 1) await late
+    return mockFetch(input, init)
+  })
+  press('정답 확인')
+  cleanup()
+  open(queryClient)
+  await screen.findByRole('region', { name: '문제 1' })
+  fireEvent.click(screen.getAllByRole('radio')[0]!)
+  await act(async () => {
+    arrive()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+  expect(queryClient.getQueryData<StudySet>(['study', 'today'])!.items[0]!.result).toBeTruthy()
+  expect(screen.getByRole('region', { name: '문제 1' })).toBeTruthy()
+  expect(screen.getAllByRole<HTMLInputElement>('radio')[0]!.checked).toBe(true)
+  press('정답 확인')
+  expect(await screen.findByText('모르겠어요 · 내가 고른 답')).toBeTruthy()
+  press('다음 문제')
+  expect(screen.getByRole('region', { name: '문제 2' })).toBeTruthy()
 })

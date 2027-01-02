@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError } from '@/shared/api/client'
 import { Button } from '@/shared/ui/Button'
 import { ErrorState } from '@/shared/ui/ErrorState'
@@ -23,7 +23,6 @@ function useSecondsLeft(error: Error | null) {
 
 /** 로그인하면 GET /api/me의 값이 채워진다. 어디로 갈지는 LoginPage가 정한다 */
 export function LoginForm() {
-  const formRef = useRef<HTMLFormElement>(null)
   const login = useLogin()
   const [empty, setEmpty] = useState<Record<string, string>>({})
   const secondsLeft = useSecondsLeft(login.error)
@@ -49,7 +48,7 @@ export function LoginForm() {
   }
 
   return (
-    <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-4">
+    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       <Input name="email" label="이메일" type="email" autoComplete="username" autoCapitalize="none" error={errorOf('email')} />
       <PasswordInput name="password" label="비밀번호" autoComplete="current-password" error={errorOf('password')} />
       {failed && (
@@ -64,7 +63,7 @@ export function LoginForm() {
         </p>
       )}
       {login.isError && !failed && !blocked && !error?.fields.length ? (
-        <ErrorState message="로그인하지 못했어요. 넣은 값은 그대로 있어요." onRetry={() => formRef.current?.requestSubmit()} />
+        <ErrorState message="로그인하지 못했어요. 넣은 값은 그대로 있어요." />
       ) : (
         <Button type="submit" className="py-4" pending={login.isPending} disabled={secondsLeft > 0}>
           {secondsLeft > 0 ? `${secondsLeft}초 뒤에 다시 할 수 있어요` : login.isPending ? '로그인하는 중' : '로그인'}

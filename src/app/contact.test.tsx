@@ -25,10 +25,12 @@ function open(path: string) {
 
 test.each([
   ['/login', '로그인'],
+  ['/signup', /^가입하기/],
+  ['/password/reset', /^비밀번호 재설정/],
   ['/me', '내 정보'],
-])('[D-115] %s에 문의할 메일이 보인다. 로그인 화면은 로그인하지 않아도 보인다', async (path, title) => {
+])('[D-115] %s에 문의할 메일이 보인다. 로그인하기 전의 화면은 로그인하지 않아도 보인다', async (path, title) => {
   vi.stubEnv('VITE_CONTACT_EMAIL', 'help@example.com')
-  if (path === '/login') globalThis.fetch = loggedOut
+  if (path !== '/me') globalThis.fetch = loggedOut
   open(path)
   await screen.findByRole('heading', { level: 1, name: title })
   expect(screen.getByRole('link', { name: 'help@example.com' }).getAttribute('href')).toBe('mailto:help@example.com')
